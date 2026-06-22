@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>結合の塔 ― Chemical Bonds</title>
+
+<!-- ============================================================
+     Firebase（Googleログイン＋クラウドセーブ）
+     ↓↓↓ ここに、あなたのFirebaseプロジェクトの設定を貼ってください ↓↓↓
+     ・空のままだと「ゲストプレイ（ローカル保存なし）」で動きます。
+     ・値を入れて https:// のサイトに置くと、Googleログイン＆クラウドセーブが有効になります。
+     ============================================================ -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  /* ▼▼▼ あなたの firebaseConfig をここに貼り替える ▼▼▼ */
+  const FIREBASE_CONFIG = {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+  /* ▲▲▲ 貼り替えはここまで ▲▲▲ */
+</script>
+
+<style>
+  /* ===== モダン・ケミストリー：暗い実験室 × ネオン ===== */
+  :root{
+    --bg:#0a0e1a; --bg2:#111726; --panel:#161d30; --panel2:#1d2740;
+    --line:#2a3550; --txt:#dbe4f0; --txt-dim:#8b9bb5;
+    --cyan:#35e0e0; --magenta:#e0489c; --lime:#9be25b; --amber:#e0a83a;
+    --violet:#8a6cf0; --danger:#e0485f;
+    --glow-cyan:0 0 12px rgba(53,224,224,.55);
+    --glow-mag:0 0 12px rgba(224,72,156,.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Helvetica Neue",system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100vh;padding:10px;
+    background-image:
+      radial-gradient(circle at 15% 10%,rgba(53,224,224,.08),transparent 38%),
+      radial-gradient(circle at 85% 90%,rgba(224,72,156,.08),transparent 40%),
+      linear-gradient(var(--bg),#070a12);
+  }
+  #app{width:100%;max-width:580px;position:relative;border:1px solid var(--line);
+    border-radius:14px;background:linear-gradient(var(--bg2),var(--bg));overflow:hidden;
+    box-shadow:0 0 0 1px rgba(53,224,224,.08),0 18px 50px rgba(0,0,0,.6);}
+  header{padding:10px 14px;border-bottom:1px solid var(--line);
+    background:linear-gradient(rgba(53,224,224,.05),transparent);}
+  .titleRow{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .brand{display:flex;align-items:center;gap:8px;}
+  .brand .logo{width:22px;height:22px;}
+  .title{font-size:13px;font-weight:700;letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .hbtns{display:flex;gap:6px;}
+  .iconBtn{font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;
+    background:var(--panel);color:var(--cyan);border:1px solid var(--line);
+    border-radius:8px;padding:5px 11px;transition:.15s;}
+  .iconBtn:hover{border-color:var(--cyan);box-shadow:var(--glow-cyan);}
+  .stats{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;margin-top:8px;align-items:center;}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:3px 10px;display:flex;gap:4px;align-items:center;}
+  .chip b{color:var(--cyan);}
+  .chip.gold b{color:var(--amber);} .chip.ach b{color:var(--magenta);}
+  .hpwrap{display:flex;align-items:center;gap:6px;}
+  .hpbar{height:7px;width:84px;background:var(--bg);border-radius:6px;overflow:hidden;border:1px solid var(--line);}
+  .hpfill{height:100%;background:linear-gradient(90deg,var(--lime),var(--cyan));transition:width .25s,background .25s;border-radius:6px;}
+
+  #viewport{position:relative;overflow:hidden;margin:12px auto;width:520px;height:340px;max-width:100%;
+    border:1px solid var(--line);border-radius:10px;background:#0c1120;}
+  #world{position:absolute;left:0;top:0;will-change:transform;}
+  #world canvas{display:block;image-rendering:pixelated;}
+  .sprite{position:absolute;width:34px;height:34px;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));}
+  .sprite svg{display:block;width:34px;height:34px;image-rendering:pixelated;}
+  .sprite.boss{width:44px;height:44px;}
+  .sprite.boss svg{width:44px;height:44px;filter:drop-shadow(0 0 6px rgba(224,72,156,.6));}
+  .bob{animation:bob 1.6s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .nameTag{position:absolute;font-size:9px;color:var(--txt);background:rgba(10,14,26,.9);
+    border:1px solid var(--line);border-radius:5px;padding:1px 5px;white-space:nowrap;
+    transform:translateX(-50%);left:17px;top:-13px;}
+  .nameTag.boss{color:#ffd; border-color:var(--magenta);box-shadow:var(--glow-mag);}
+  .portalTag{position:absolute;font-size:8px;color:var(--cyan);background:rgba(10,14,26,.92);
+    border:1px solid var(--cyan);border-radius:5px;padding:1px 5px;white-space:nowrap;
+    transform:translateX(-50%);left:17px;top:38px;max-width:120px;text-align:center;}
+
+  #minimap{position:absolute;right:8px;top:8px;z-index:6;border:1px solid var(--line);border-radius:6px;
+    background:rgba(8,11,20,.85);image-rendering:pixelated;}
+  #areaName{position:absolute;left:8px;top:8px;z-index:6;font-size:11px;font-weight:600;color:var(--cyan);
+    background:rgba(8,11,20,.82);border:1px solid var(--line);border-radius:6px;padding:3px 9px;}
+
+  #dialogue{display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:8;
+    background:rgba(16,21,38,.97);border:1px solid var(--cyan);border-radius:10px;box-shadow:var(--glow-cyan);}
+  #dialogue.show{display:flex;}
+  .portrait{flex:0 0 76px;border-right:1px solid var(--line);background:var(--panel2);
+    display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-radius:10px 0 0 10px;}
+  .portrait svg{width:76px;height:90px;display:block;}
+  .dlgBody{flex:1;padding:10px 13px;}
+  .dlgName{color:var(--cyan);font-size:12px;font-weight:700;margin-bottom:5px;}
+  .dlgText{font-size:12.5px;line-height:1.7;min-height:48px;}
+  .dlgHint{font-size:10px;color:var(--txt-dim);text-align:right;margin-top:5px;}
+
+  #battle{display:none;padding:14px;}
+  #battle.boss{background:radial-gradient(circle at 50% 25%,rgba(224,72,156,.12),transparent 60%);}
+  .enemyName{text-align:center;font-size:14px;font-weight:700;color:var(--magenta);}
+  .enemyName .bosslabel{display:block;color:var(--amber);font-size:10px;letter-spacing:4px;margin-bottom:3px;}
+  .enemyArt{display:flex;justify-content:center;margin:8px 0;}
+  .enemyArt svg{width:104px;height:104px;image-rendering:pixelated;filter:drop-shadow(0 0 10px rgba(53,224,224,.3));}
+  .enemyArt.hit{animation:shake .3s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .ehp{height:10px;background:var(--bg);border:1px solid var(--danger);border-radius:6px;overflow:hidden;margin:6px auto 6px;width:260px;max-width:86%;}
+  .ehpfill{height:100%;background:linear-gradient(90deg,var(--danger),var(--magenta));transition:width .3s;}
+  .battleInfo{display:flex;justify-content:center;gap:14px;font-size:11px;color:var(--txt-dim);margin-bottom:8px;}
+  .combo{color:var(--amber);font-weight:700;}
+  .quizCard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;}
+  .quizTopic{font-size:10px;color:var(--cyan);margin-bottom:5px;font-weight:600;letter-spacing:.5px;}
+  .quizQ{font-size:13.5px;line-height:1.65;}
+  .choices{display:grid;gap:7px;margin-top:10px;}
+  .choice{text-align:left;font-family:inherit;font-size:12.5px;cursor:pointer;color:var(--txt);
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;transition:.12s;}
+  .choice:hover{border-color:var(--cyan);box-shadow:var(--glow-cyan);}
+  .choice:disabled{cursor:default;}
+  .choice.correct{background:rgba(155,226,91,.2);border-color:var(--lime);color:#eaffd6;}
+  .choice.wrong{background:rgba(224,72,95,.2);border-color:var(--danger);color:#ffdede;}
+  .battleActs{display:flex;gap:7px;justify-content:center;margin-top:10px;flex-wrap:wrap;}
+  .miniAct{font-family:inherit;font-size:11px;background:var(--panel);color:var(--lime);
+    border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer;}
+  .miniAct:hover{border-color:var(--lime);}
+
+  #log{margin:0 12px 12px;border:1px solid var(--line);background:var(--panel);border-radius:9px;
+    padding:9px 12px;min-height:44px;font-size:12px;line-height:1.6;color:var(--txt-dim);}
+  #log .sys{color:var(--cyan);font-weight:600;}
+  #log b{color:var(--txt);}
+
+  footer{border-top:1px solid var(--line);padding:8px 12px;font-size:10px;color:var(--txt-dim);}
+  .dpad{display:none;}
+  @media (hover:none){
+    .dpad{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin-top:9px;}
+    .dpad button{font-family:inherit;font-size:18px;background:var(--panel);color:var(--cyan);
+      border:1px solid var(--line);border-radius:8px;height:44px;cursor:pointer;}
+    .dpad .spacer{visibility:hidden;}
+  }
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(150%);
+    background:var(--panel2);border:1px solid var(--cyan);border-radius:10px;color:var(--txt);
+    padding:11px 18px;font-size:12px;transition:transform .4s;z-index:40;max-width:90vw;text-align:center;box-shadow:var(--glow-cyan);}
+  #toast.show{transform:translateX(-50%) translateY(0);}
+  #toast b{color:var(--cyan);}
+
+  .overlay{display:none;position:absolute;inset:0;z-index:20;background:rgba(8,11,20,.96);
+    padding:16px;overflow:auto;}
+  .overlay.show{display:block;}
+  .ovTitle{font-size:15px;font-weight:700;text-align:center;margin-bottom:6px;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .ovClose{position:absolute;right:12px;top:12px;font-family:inherit;font-size:11px;
+    background:var(--danger);color:#fff;border:none;border-radius:7px;padding:5px 11px;cursor:pointer;z-index:2;}
+  .tabs{display:flex;gap:5px;justify-content:center;margin:10px 0;flex-wrap:wrap;}
+  .tab{font-family:inherit;font-size:11px;background:var(--panel);color:var(--txt-dim);
+    border:1px solid var(--line);border-radius:18px;padding:5px 13px;cursor:pointer;}
+  .tab.active{background:linear-gradient(90deg,var(--cyan),var(--violet));color:#06121a;font-weight:700;border-color:transparent;}
+  .panel{display:none;} .panel.show{display:block;}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:9px 11px;margin-bottom:7px;font-size:12px;}
+  .row .info{flex:1;} .row .sub{color:var(--txt-dim);font-size:10px;margin-top:2px;}
+  .row.locked{opacity:.45;}
+  .actBtn{font-family:inherit;font-size:11px;font-weight:600;background:linear-gradient(90deg,var(--cyan),var(--violet));
+    color:#06121a;border:none;border-radius:7px;padding:6px 13px;cursor:pointer;white-space:nowrap;}
+  .actBtn:hover{filter:brightness(1.1);}
+  .actBtn:disabled{background:#2a3550;color:#67738c;cursor:default;}
+  .actBtn.equipped{background:linear-gradient(90deg,var(--lime),var(--cyan));}
+  .statLine{font-size:12.5px;line-height:2;} .statLine b{color:var(--cyan);}
+  .empty{color:var(--txt-dim);font-size:11px;text-align:center;padding:16px;}
+  .dexGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;}
+  .dexCard{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px;text-align:center;font-size:10px;}
+  .dexCard svg{width:46px;height:46px;image-rendering:pixelated;}
+  .dexCard.unknown{color:var(--txt-dim);} .dexCard.unknown svg{filter:brightness(0) opacity(.45);}
+  .noteItem{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:10px 12px;margin-bottom:7px;font-size:11.5px;line-height:1.7;}
+  .noteItem h4{color:var(--cyan);font-size:11.5px;margin-bottom:4px;}
+  .noteItem.locked h4{color:var(--txt-dim);}
+  .progGrid{display:flex;flex-direction:column;gap:6px;}
+  .progRow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);
+    border-radius:9px;padding:8px 11px;font-size:11.5px;}
+  .progRow .badge{font-size:9px;padding:2px 7px;border-radius:12px;font-weight:700;}
+  .badge.clear{background:rgba(155,226,91,.2);color:var(--lime);border:1px solid var(--lime);}
+  .badge.open{background:rgba(53,224,224,.15);color:var(--cyan);border:1px solid var(--cyan);}
+  .badge.lock{background:var(--panel2);color:var(--txt-dim);border:1px solid var(--line);}
+
+  #titlescreen{position:absolute;inset:0;z-index:50;background:linear-gradient(#0a0e1a,#070a12);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;
+    background-image:radial-gradient(circle at 50% 32%,rgba(53,224,224,.14),transparent 55%),radial-gradient(circle at 50% 70%,rgba(224,72,156,.1),transparent 55%);}
+  #titlescreen .ttlBadge{font-size:10px;letter-spacing:5px;color:var(--cyan);margin-bottom:8px;}
+  #titlescreen h1{font-size:30px;font-weight:800;letter-spacing:2px;margin-bottom:6px;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #titlescreen .sub{color:var(--txt-dim);font-size:11px;margin-bottom:22px;}
+  .titleArt{margin-bottom:20px;}
+  .titleArt svg{width:104px;height:104px;filter:drop-shadow(0 0 16px rgba(53,224,224,.5));}
+  #titlescreen .startBtn{font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:1px;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));color:#06121a;border:none;border-radius:10px;
+    padding:13px 38px;margin-bottom:11px;box-shadow:var(--glow-cyan);}
+  #titlescreen .startBtn:hover{filter:brightness(1.1);}
+  #titlescreen .tip{color:var(--txt-dim);font-size:10px;margin-top:16px;line-height:1.8;}
+  /* エンディング */
+  #ending{display:none;position:absolute;inset:0;z-index:55;background:linear-gradient(#070a12,#0a0e1a);overflow:hidden;}
+  #ending.show{display:block;}
+  #ending .edScroll{position:absolute;left:0;right:0;top:100%;padding:0 24px;text-align:center;}
+  #ending.run .edScroll{animation:edroll 34s linear forwards;}
+  @keyframes edroll{0%{top:100%;}100%{top:-180%;}}
+  #ending h2{font-size:24px;font-weight:800;letter-spacing:2px;margin:14px 0 8px;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #ending .edLine{font-size:13px;color:var(--txt);line-height:2;margin:4px 0;}
+  #ending .edHead{font-size:11px;color:var(--cyan);letter-spacing:3px;margin:22px 0 4px;}
+  #ending .edDim{color:var(--txt-dim);font-size:11px;}
+  #ending .edArt{margin:18px auto;}
+  #ending .edArt svg{width:80px;height:80px;filter:drop-shadow(0 0 14px rgba(53,224,224,.5));}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="titleRow">
+      <div class="brand">
+        <span class="logo" id="logoSlot"></span>
+        <span class="title">結合の塔 — CHEMICAL BONDS</span>
+      </div>
+      <div class="hbtns">
+        <button class="iconBtn" id="bgmBtn" title="BGM">♪</button>
+        <button class="iconBtn" id="openMenu">☰ MENU</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="chip">⚛ Lv <b id="lv">1</b></div>
+      <div class="chip">EXP <b id="exp">0</b>/<b id="expN">10</b></div>
+      <div class="chip gold">⬡ <b id="gold">0</b></div>
+      <div class="chip">🧪 <b id="items">0</b></div>
+      <div class="chip ach">★ <b id="ach">0</b></div>
+      <div class="chip hpwrap">HP <b id="hp">24</b>/<b id="hpMax">24</b>
+        <span class="hpbar"><span class="hpfill" id="hpfill" style="width:100%"></span></span></div>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <div id="world"></div>
+    <div id="areaName">―</div>
+    <canvas id="minimap" width="86" height="58"></canvas>
+    <div id="dialogue">
+      <div class="portrait" id="portrait"></div>
+      <div class="dlgBody">
+        <div class="dlgName" id="dlgName"></div>
+        <div class="dlgText" id="dlgText"></div>
+        <div class="dlgHint">▶ クリック / Enter / Space で進む</div>
+      </div>
+    </div>
+
+    <div class="overlay" id="menu">
+      <button class="ovClose" id="closeMenu">× 閉じる</button>
+      <div class="ovTitle">MENU</div>
+      <div class="tabs">
+        <button class="tab active" data-tab="status">能力</button>
+        <button class="tab" data-tab="items">道具</button>
+        <button class="tab" data-tab="equip">装備</button>
+        <button class="tab" data-tab="prog">進行</button>
+        <button class="tab" data-tab="dex">図鑑</button>
+        <button class="tab" data-tab="note">教本</button>
+        <button class="tab" data-tab="ach">実績</button>
+      </div>
+      <div class="panel show" id="panel-status"></div>
+      <div class="panel" id="panel-items"></div>
+      <div class="panel" id="panel-equip"></div>
+      <div class="panel" id="panel-prog"></div>
+      <div class="panel" id="panel-dex"></div>
+      <div class="panel" id="panel-note"></div>
+      <div class="panel" id="panel-ach"></div>
+    </div>
+
+    <div class="overlay" id="shop">
+      <button class="ovClose" id="closeShop">× 出る</button>
+      <div class="ovTitle">補給ステーション</div>
+      <div style="text-align:center;font-size:11px;color:var(--txt-dim);margin-bottom:8px;">所持 ⬡ <b id="shopGold" style="color:var(--amber)">0</b></div>
+      <div class="tabs">
+        <button class="tab active" data-stab="buy">購入</button>
+        <button class="tab" data-stab="forge">強化</button>
+      </div>
+      <div class="panel show" id="spanel-buy"><div id="shopList"></div></div>
+      <div class="panel" id="spanel-forge"><div id="forgeList"></div></div>
+    </div>
+
+    <div id="titlescreen">
+      <div class="ttlBadge">CHEMISTRY · BONDING</div>
+      <div class="titleArt" id="titleArt"></div>
+      <h1>結合の塔</h1>
+      <div class="sub">化学基礎「化学結合」をめぐる11階層の冒険</div>
+
+      <!-- ログイン状態の表示 -->
+      <div id="authBox" style="margin-bottom:10px;font-size:11px;color:var(--txt-dim);min-height:18px;">読み込み中…</div>
+      <div id="authButtons" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:6px;">
+        <button class="startBtn" id="googleBtn" style="display:none;background:#fff;color:#222;">🔑 Googleでログイン</button>
+        <button class="startBtn" id="startBtn">▶ START</button>
+        <div style="display:flex;gap:8px;">
+          <button class="iconBtn" id="logoutBtn" style="font-size:10px;display:none;">ログアウト</button>
+          <button class="iconBtn" id="resetBtn" style="font-size:10px;">最初から</button>
+        </div>
+      </div>
+      <div class="tip">移動 = 矢印 / WASD　会話・進行 = Space　メニュー = M<br>各階の中央ポータルからその章の試練へ。全章クリアでラスボス解放。<br><span id="saveNote" style="color:var(--cyan);"></span></div>
+    </div>
+
+    <!-- エンディング -->
+    <div id="ending">
+      <div class="edScroll" id="edScroll"></div>
+      <button class="startBtn" id="edClose" style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:none;">▶ 塔へ戻る</button>
+    </div>
+  </div>
+
+  <div id="battle">
+    <div class="enemyName" id="eName">—</div>
+    <div class="enemyArt" id="eArt"></div>
+    <div class="ehp"><div class="ehpfill" id="ehpfill" style="width:100%"></div></div>
+    <div class="battleInfo"><span id="turnTag">第1問</span><span class="combo" id="comboTag"></span></div>
+    <div class="quizCard"><div class="quizTopic" id="quizTopic"></div><div class="quizQ" id="quizQ">問題</div>
+      <div class="choices" id="choices"></div></div>
+    <div class="battleActs" id="battleActs"></div>
+  </div>
+
+  <div id="log"><span class="sys">▶ </span>STARTを押して『結合の塔』へ。</div>
+
+  <footer>
+    移動 ← ↑ → ↓ / WASD　｜　会話・進行 Space / Enter　｜　メニュー M
+    <div class="dpad">
+      <div class="spacer"></div><button data-d="up">↑</button><div class="spacer"></div>
+      <button data-d="left">←</button><button data-d="down">↓</button><button data-d="right">→</button>
+    </div>
+  </footer>
+</div>
+<div id="toast"></div>
+
+<script id="chapterData">
+/* =========================================================
+   化学基礎「化学結合」全11章 + 総まとめラスボス
+   各章 = 1エリア。章テーマの敵 + 章ボス。
+   answer は「正しい選択肢の文字列」で持ち、実行時にシャッフルする
+   （正解位置の偏りを構造的に排除するため）。
+   ========================================================= */
+
+const CHAPTERS = [
+  {
+    id:"ch1", no:1, title:"化学結合 ― 原子の渇望",
+    note:"原子は最外殻電子を8個（Heは2個）にして安定になりたがる（オクテット則）。この『渇望』が結合の原動力。価電子の数が結合のふるまいを決める。貴ガスは既に安定なので結合しにくい。",
+    enemies:[
+      { key:"ch1_a", name:"とまどう水素原子", hp:2, exp:8, gold:12, art:"atom",
+        quizzes:[
+          {q:"原子が結合をつくる主な理由は？", correct:"最外殻電子の配置を安定にするため",
+           wrong:["原子核を重くするため","中性子を増やすため","質量数をそろえるため"]},
+          {q:"多くの原子が目指す安定な最外殻電子の数は？(オクテット則)", correct:"8個",
+           wrong:["2個だけ","4個","18個"]},
+          {q:"ヘリウムHeが安定なのは最外殻電子が何個だから？", correct:"2個",
+           wrong:["8個","0個","4個"]},
+          {q:"原子の中心にあり、陽子と中性子からなるのは？", correct:"原子核",
+           wrong:["電子殻","価電子","イオン"]},
+        ]},
+      { key:"ch1_b", name:"気まぐれ価電子", hp:3, exp:10, gold:16, art:"electron",
+        quizzes:[
+          {q:"結合に関わる最外殻の電子を何という？", correct:"価電子",
+           wrong:["中性子","陽子","内殻電子"]},
+          {q:"貴ガスが結合しにくいのはなぜ？", correct:"最外殻電子がすでに安定だから",
+           wrong:["電子をもたないから","原子核がないから","質量が大きすぎるから"]},
+          {q:"ナトリウムNa(原子番号11)の価電子の数は？", correct:"1個",
+           wrong:["8個","11個","2個"]},
+          {q:"酸素O(原子番号8)の価電子の数は？", correct:"6個",
+           wrong:["8個","2個","4個"]},
+          {q:"同じ族(縦の列)の元素で共通する傾向が強いのは？", correct:"価電子の数",
+           wrong:["中性子の数","質量数","原子核の電荷だけ"]},
+        ]},
+    ],
+    boss:{ key:"ch1_boss", name:"渇望の化身 アペタイト", hp:5, exp:40, gold:80, art:"bossAtom",
+      quizzes:[
+        {q:"オクテット則とは？", correct:"最外殻電子を8個にして安定化する傾向",
+         wrong:["原子を8個つなげる法則","質量を8倍にする法則","8種類の元素だけが結合する法則"]},
+        {q:"塩素Cl(原子番号17)の価電子の数は？", correct:"7個",
+         wrong:["1個","17個","8個"]},
+        {q:"価電子が0個（最外殻が閉じている）とみなされる元素群は？", correct:"貴ガス",
+         wrong:["アルカリ金属","ハロゲン","遷移金属"]},
+        {q:"原子が安定を求める『渇望』を最も生むのは？", correct:"不完全な最外殻電子配置",
+         wrong:["多すぎる中性子","原子核の電荷ゼロ","質量数の偶奇"]},
+      ]},
+  },
+  {
+    id:"ch2", no:2, title:"イオン結合 ― 電子の授受と巨大な結晶",
+    note:"金属は電子を放出して陽イオンに、非金属は電子を受け取って陰イオンになる。陽イオンと陰イオンの静電気的引力（クーロン力）による結合がイオン結合。NaClのように規則正しく並んだイオン結晶をつくる。",
+    enemies:[
+      { key:"ch2_a", name:"陽イオン・スプライト", hp:3, exp:12, gold:18, art:"cation",
+        quizzes:[
+          {q:"金属原子が電子を失うとできるのは？", correct:"陽イオン",
+           wrong:["陰イオン","中性子","分子"]},
+          {q:"Naが電子を1個放出してできるイオンは？", correct:"Na⁺",
+           wrong:["Na⁻","Na²⁺","Cl⁻"]},
+          {q:"カルシウムCaが電子を2個放出してできるイオンは？", correct:"Ca²⁺",
+           wrong:["Ca⁻","Ca⁺","Cl₂"]},
+          {q:"陽イオンになりやすいのはどんな元素？", correct:"金属元素",
+           wrong:["貴ガス","非金属元素","ハロゲン"]},
+        ]},
+      { key:"ch2_b", name:"陰イオン・レイス", hp:3, exp:14, gold:20, art:"anion",
+        quizzes:[
+          {q:"イオン結合を生む力は？", correct:"陽イオンと陰イオンの静電気的な引力",
+           wrong:["電子を共有する力","自由電子の海","分子間の弱い力"]},
+          {q:"塩化ナトリウムの化学式は？", correct:"NaCl",
+           wrong:["Na₂Cl","NaCl₂","Na₂Cl₃"]},
+          {q:"イオン結合でできる固体を何という？", correct:"イオン結晶",
+           wrong:["分子結晶","金属結晶","共有結合の結晶"]},
+          {q:"塩素原子が電子を1個受け取ってできるイオンは？", correct:"Cl⁻",
+           wrong:["Cl⁺","Na⁺","Cl₂"]},
+          {q:"陰イオンになりやすいのはどんな元素？", correct:"非金属元素",
+           wrong:["金属元素","貴ガス","遷移金属"]},
+        ]},
+    ],
+    boss:{ key:"ch2_boss", name:"結晶王 ロックソルト", hp:6, exp:55, gold:110, art:"bossCrystal",
+      quizzes:[
+        {q:"イオン結晶の一般的な性質は？", correct:"硬くてもろく、融点が高い",
+         wrong:["やわらかく融点が低い","電気をよく通す金属光沢","常温で気体"]},
+        {q:"塩化ナトリウム結晶が固体で電気を通さない理由は？", correct:"イオンが固定され動けないから",
+         wrong:["電子がないから","金属だから","共有結合だから"]},
+        {q:"MgとClからなる塩化マグネシウムの化学式は？", correct:"MgCl₂",
+         wrong:["MgCl","Mg₂Cl","MgCl₃"]},
+        {q:"イオン結合がよくできる組み合わせは？", correct:"金属元素と非金属元素",
+         wrong:["非金属どうし","金属どうし","貴ガスどうし"]},
+      ]},
+  },
+  {
+    id:"ch3", no:3, title:"電解質・非電解質 ― 水が暴く正体",
+    note:"水に溶けてイオンに分かれ(電離し)、電気を通す物質が電解質。分子のまま溶け電気を通さない物質が非電解質。塩化ナトリウムや塩酸は電解質、砂糖やエタノールは非電解質。",
+    enemies:[
+      { key:"ch3_a", name:"電離スライム", hp:4, exp:16, gold:22, art:"ionize",
+        quizzes:[
+          {q:"水に溶けてイオンに分かれることを何という？", correct:"電離",
+           wrong:["蒸発","昇華","還元"]},
+          {q:"水溶液が電気を通す物質を何という？", correct:"電解質",
+           wrong:["非電解質","絶縁体","気体"]},
+          {q:"水酸化ナトリウムNaOHの水溶液は？", correct:"電気を通す（電解質）",
+           wrong:["電気を通さない","気体になる","金属になる"]},
+          {q:"電解質が水中で電気を通すのは何が移動するから？", correct:"イオン",
+           wrong:["自由電子","中性子","分子"]},
+        ]},
+      { key:"ch3_b", name:"非電解質ファントム", hp:4, exp:18, gold:26, art:"sugar",
+        quizzes:[
+          {q:"次のうち非電解質はどれ？", correct:"砂糖（スクロース）",
+           wrong:["塩化ナトリウム","塩酸","水酸化ナトリウム"]},
+          {q:"塩化ナトリウム水溶液が電気を通すのは何があるから？", correct:"自由に動くイオン",
+           wrong:["自由電子","中性子","分子のかたまり"]},
+          {q:"エタノール水溶液が電気を通しにくいのは？", correct:"分子のまま溶けて電離しないから",
+           wrong:["イオンになるから","金属だから","沸騰するから"]},
+          {q:"砂糖を水に溶かしたとき、砂糖は何として存在する？", correct:"分子のまま",
+           wrong:["イオン","自由電子","原子核"]},
+        ]},
+    ],
+    boss:{ key:"ch3_boss", name:"水の審問官 アクアジャッジ", hp:6, exp:60, gold:120, art:"bossWater",
+      quizzes:[
+        {q:"電解質と非電解質を見分ける典型的な方法は？", correct:"水溶液が電気を通すか調べる",
+         wrong:["におい","色","重さ"]},
+        {q:"塩化水素HClを水に溶かすと？", correct:"電離して電気を通す（電解質）",
+         wrong:["電離せず通さない","金属になる","気体のまま"]},
+        {q:"強電解質の特徴は？", correct:"ほぼ完全に電離する",
+         wrong:["まったく溶けない","一部しか電離しない","電子を放出する"]},
+        {q:"砂糖水が電気を通さない理由は？", correct:"溶けてもイオンを生じないから",
+         wrong:["溶けないから","自由電子があるから","結晶のままだから"]},
+      ]},
+  },
+  {
+    id:"ch4", no:4, title:"共有結合 ― 電子を分かち合う",
+    note:"非金属原子どうしが電子対を共有してつくる結合が共有結合。共有された電子対を共有電子対、結合に使われない対を非共有電子対という。H₂やH₂Oなどの分子をつくる。",
+    enemies:[
+      { key:"ch4_a", name:"共有スライム", hp:4, exp:18, gold:26, art:"shareBond",
+        quizzes:[
+          {q:"共有結合とは？", correct:"原子どうしが電子対を共有する結合",
+           wrong:["電子を完全に渡す結合","自由電子による結合","イオンの引力"]},
+          {q:"共有結合をつくりやすいのは？", correct:"非金属どうし",
+           wrong:["金属と非金属","金属どうし","貴ガスどうし"]},
+          {q:"共有結合で原子が共有するのは？", correct:"電子対",
+           wrong:["陽子","中性子","原子核"]},
+          {q:"結合に使われ、2原子に共有される電子対を何という？", correct:"共有電子対",
+           wrong:["非共有電子対","自由電子","価電子殻"]},
+        ]},
+      { key:"ch4_b", name:"二重結合ドレイク", hp:5, exp:22, gold:30, art:"doubleBond",
+        quizzes:[
+          {q:"水素分子H₂の結合は何結合？", correct:"共有結合（単結合）",
+           wrong:["イオン結合","金属結合","水素結合"]},
+          {q:"酸素分子O₂の結合は？", correct:"二重結合",
+           wrong:["単結合","三重結合","イオン結合"]},
+          {q:"結合に使われない電子対を何という？", correct:"非共有電子対",
+           wrong:["共有電子対","自由電子","価電子対"]},
+          {q:"塩化水素HClの結合は？", correct:"共有結合",
+           wrong:["イオン結合","金属結合","水素結合"]},
+        ]},
+    ],
+    boss:{ key:"ch4_boss", name:"共有の盟主 コバレント", hp:7, exp:70, gold:140, art:"bossShare",
+      quizzes:[
+        {q:"窒素分子N₂の結合は？", correct:"三重結合",
+         wrong:["単結合","二重結合","イオン結合"]},
+        {q:"水分子H₂Oの結合は？", correct:"共有結合",
+         wrong:["イオン結合","金属結合","配位結合だけ"]},
+        {q:"共有電子対とは？", correct:"2原子が共有している電子対",
+         wrong:["片方だけが出した電子対","自由に動く電子","原子核内の電子"]},
+        {q:"二酸化炭素CO₂の各C=O結合は？", correct:"二重結合",
+         wrong:["単結合","三重結合","水素結合"]},
+      ]},
+  },
+  {
+    id:"ch5", no:5, title:"分子の形 ― VSEPRで形を予測する",
+    note:"電子対は互いに反発し、できるだけ離れようとする(VSEPR)。これで分子の形が決まる。CH₄は正四面体、H₂Oは折れ線(非共有電子対の反発)、CO₂は直線、NH₃は三角錐。",
+    enemies:[
+      { key:"ch5_a", name:"反発する電子対", hp:5, exp:22, gold:30, art:"vsepr",
+        quizzes:[
+          {q:"VSEPR理論で分子の形を決めるのは？", correct:"電子対どうしの反発",
+           wrong:["原子核の引力","中性子の数","電子の質量"]},
+          {q:"二酸化炭素CO₂の分子の形は？", correct:"直線形",
+           wrong:["折れ線形","正四面体形","三角錐形"]},
+          {q:"VSEPRは何の略称の考え方？", correct:"電子対反発",
+           wrong:["原子核引力","中性子配置","質量保存"]},
+          {q:"電子対が3方向に最も離れた平面の形は？", correct:"正三角形(平面三角形)",
+           wrong:["正方形","直線","正四面体"]},
+        ]},
+      { key:"ch5_b", name:"四面体ゴーレム", hp:6, exp:26, gold:36, art:"tetra",
+        quizzes:[
+          {q:"メタンCH₄の分子の形は？", correct:"正四面体形",
+           wrong:["直線形","折れ線形","平面正方形"]},
+          {q:"水H₂Oが折れ線形になる主因は？", correct:"非共有電子対の反発",
+           wrong:["水素結合","金属結合","原子核の回転"]},
+          {q:"アンモニアNH₃の分子の形は？", correct:"三角錐形",
+           wrong:["直線形","正四面体形","平面三角形"]},
+          {q:"水分子H₂Oの結合角はおよそ何度？", correct:"約104.5°",
+           wrong:["180°","90°","60°"]},
+        ]},
+    ],
+    boss:{ key:"ch5_boss", name:"形を統べる者 ジオメトロン", hp:7, exp:80, gold:160, art:"bossGeo",
+      quizzes:[
+        {q:"電子対が4方向に最も離れる立体は？", correct:"正四面体",
+         wrong:["正方形","直線","正六角形"]},
+        {q:"H₂Oの結合角が約104.5°と小さめなのは？", correct:"非共有電子対が強く反発するから",
+         wrong:["水素結合のため","金属結合のため","原子が重いため"]},
+        {q:"CO₂が直線形なのは？", correct:"中心炭素に非共有電子対がなく2方向に反発するから",
+         wrong:["非共有電子対が多いから","イオン結合だから","水素結合だから"]},
+        {q:"NH₃とCH₄で形が異なる主因は？", correct:"非共有電子対の有無",
+         wrong:["原子量の違い","色の違い","電気陰性度がゼロだから"]},
+      ]},
+  },
+  {
+    id:"ch6", no:6, title:"配位結合・錯イオン ― 一方的な贈り物",
+    note:"一方の原子だけが電子対を提供してできる共有結合が配位結合。アンモニウムイオンNH₄⁺やオキソニウムH₃O⁺が例。金属イオンに分子やイオン(配位子)が配位した粒子が錯イオン。",
+    enemies:[
+      { key:"ch6_a", name:"配位の貢ぎ手", hp:6, exp:26, gold:34, art:"coord",
+        quizzes:[
+          {q:"配位結合とは？", correct:"一方の原子だけが電子対を提供する共有結合",
+           wrong:["電子を完全に渡すイオン結合","自由電子による結合","電子対を等しく出し合う結合"]},
+          {q:"アンモニウムイオンの化学式は？", correct:"NH₄⁺",
+           wrong:["NH₃⁻","NH₂⁺","N₂H₄"]},
+          {q:"配位結合で電子対を提供するのは何個の原子？", correct:"一方の原子(分子)だけ",
+           wrong:["両方","3つ","誰も出さない"]},
+          {q:"水分子がH⁺に電子対を与えてできるのは？", correct:"オキソニウムイオンH₃O⁺",
+           wrong:["水酸化物イオン","過酸化水素","水素分子"]},
+        ]},
+      { key:"ch6_b", name:"錯イオン・ナイト", hp:6, exp:30, gold:40, art:"complex",
+        quizzes:[
+          {q:"金属イオンに配位子が結合した粒子を何という？", correct:"錯イオン",
+           wrong:["分子結晶","合金","同位体"]},
+          {q:"H₃O⁺(オキソニウムイオン)に含まれる結合は？", correct:"配位結合を含む共有結合",
+           wrong:["金属結合のみ","イオン結合のみ","水素結合のみ"]},
+          {q:"配位結合した後、もとの共有結合と区別できる？", correct:"でき方が違うだけで、結合自体は区別できない",
+           wrong:["常に弱い結合になる","必ず切れやすい","色が必ず変わる"]},
+          {q:"錯イオンの中心になるのは一般に？", correct:"金属イオン",
+           wrong:["非金属原子","貴ガス","陰イオンのみ"]},
+        ]},
+    ],
+    boss:{ key:"ch6_boss", name:"贈与の君主 コーディネイト", hp:8, exp:90, gold:180, art:"bossCoord",
+      quizzes:[
+        {q:"NH₃がH⁺と結合してNH₄⁺になるとき使われる結合は？", correct:"配位結合",
+         wrong:["イオン結合","金属結合","水素結合"]},
+        {q:"配位子とは？", correct:"金属イオンに電子対を与えて結合する分子やイオン",
+         wrong:["電子を奪う原子","自由電子","中性子"]},
+        {q:"配位結合で電子対を提供するのは？", correct:"一方の原子(分子)だけ",
+         wrong:["両方の原子が半分ずつ","金属イオン側だけ","誰も出さない"]},
+        {q:"テトラアンミン銅(II)イオンのように中心金属に配位子がついた粒子は？", correct:"錯イオン",
+         wrong:["イオン結晶","非電解質","同素体"]},
+      ]},
+  },
+  {
+    id:"ch7", no:7, title:"極性と溶解性 ― 似たもの同士の法則",
+    note:"電気陰性度の差で結合に電荷の偏り(極性)が生じる。分子全体で偏りが残ると極性分子(H₂O)、打ち消すと無極性分子(CO₂)。極性物質は極性溶媒に、無極性物質は無極性溶媒に溶けやすい(似たものは似たものを溶かす)。",
+    enemies:[
+      { key:"ch7_a", name:"極性ウィスプ", hp:6, exp:30, gold:40, art:"polar",
+        quizzes:[
+          {q:"結合の極性を主に決めるのは？", correct:"原子間の電気陰性度の差",
+           wrong:["原子の質量差","中性子数","温度"]},
+          {q:"水H₂Oは？", correct:"極性分子",
+           wrong:["無極性分子","金属","イオン結晶"]},
+          {q:"電気陰性度の差が大きい結合ほど極性は？", correct:"大きくなる",
+           wrong:["小さくなる","ゼロになる","変わらない"]},
+          {q:"アンモニアNH₃は？", correct:"極性分子",
+           wrong:["無極性分子","金属","イオン結晶"]},
+        ]},
+      { key:"ch7_b", name:"無極性ジェル", hp:7, exp:34, gold:46, art:"nonpolar",
+        quizzes:[
+          {q:"二酸化炭素CO₂が無極性分子なのは？", correct:"直線形で結合の極性が打ち消し合うから",
+           wrong:["電気陰性度差がゼロだから","折れ線形だから","イオンだから"]},
+          {q:"『似たものは似たものを溶かす』。油(無極性)が溶けやすいのは？", correct:"無極性溶媒",
+           wrong:["水のような極性溶媒","食塩水","希塩酸"]},
+          {q:"塩化ナトリウムが水によく溶けるのは？", correct:"水が極性分子でイオンを取り囲むから",
+           wrong:["水が無極性だから","NaClが無極性だから","水が金属だから"]},
+          {q:"エタノールが水とよく混ざるのは？", correct:"どちらも極性をもつから",
+           wrong:["どちらも無極性だから","金属だから","イオンだから"]},
+        ]},
+    ],
+    boss:{ key:"ch7_boss", name:"溶解の女王 ソルヴェンシア", hp:8, exp:100, gold:200, art:"bossSolvent",
+      quizzes:[
+        {q:"電気陰性度が大きいほど？", correct:"共有電子対を強く引きつける",
+         wrong:["電子を放出しやすい","質量が大きい","金属になる"]},
+        {q:"無極性分子の例は？", correct:"メタンCH₄",
+         wrong:["水H₂O","アンモニアNH₃","塩化水素HCl"]},
+        {q:"ヨウ素(無極性)が溶けやすいのは？", correct:"ヘキサンなどの無極性溶媒",
+         wrong:["水","食塩水","エタノール水溶液"]},
+        {q:"H₂Oが極性をもつ主因は？", correct:"折れ線形でO-Hの極性が打ち消されないから",
+         wrong:["直線形だから","電気陰性度差がないから","金属結合だから"]},
+      ]},
+  },
+  {
+    id:"ch8", no:8, title:"分子間力・分子結晶 ― か細くも確かな力",
+    note:"分子どうしを引きつける弱い力が分子間力(ファンデルワールス力)。特に極性が強いとはたらく水素結合は強め。分子が分子間力で規則正しく並んだ固体が分子結晶(ドライアイス、ヨウ素)。やわらかく融点が低い。",
+    enemies:[
+      { key:"ch8_a", name:"ファンデルワールスの霧", hp:7, exp:34, gold:44, art:"vdw",
+        quizzes:[
+          {q:"分子間にはたらく弱い力をまとめて何という？", correct:"分子間力",
+           wrong:["共有結合","イオン結合","自由電子"]},
+          {q:"分子結晶の一般的性質は？", correct:"やわらかく融点が低い",
+           wrong:["非常に硬く融点が高い","電気をよく通す","金属光沢をもつ"]},
+          {q:"分子間力は温度を上げると一般にどうなりやすい？", correct:"振り切られて液体・気体になりやすい",
+           wrong:["強くなる","イオン結合に変わる","消えない"]},
+          {q:"ヨウ素I₂の固体は何結晶？", correct:"分子結晶",
+           wrong:["イオン結晶","金属結晶","共有結合の結晶"]},
+        ]},
+      { key:"ch8_b", name:"水素結合スペクター", hp:8, exp:38, gold:50, art:"hbond",
+        quizzes:[
+          {q:"水の沸点が同程度の分子より高い主因は？", correct:"水素結合",
+           wrong:["イオン結合","金属結合","共有結合の数"]},
+          {q:"ドライアイス(固体CO₂)は何結晶？", correct:"分子結晶",
+           wrong:["イオン結晶","金属結晶","共有結合の結晶"]},
+          {q:"水素結合がはたらきやすいのは、Hがどんな原子と結合したとき？", correct:"F・O・Nなど電気陰性度が大きい原子",
+           wrong:["炭素や金属","貴ガス","水素どうし"]},
+          {q:"アンモニアやフッ化水素で沸点が高めなのは何のため？", correct:"水素結合",
+           wrong:["金属結合","イオン結合","自由電子"]},
+        ]},
+    ],
+    boss:{ key:"ch8_boss", name:"か細き支配者 ヴァンデル", hp:9, exp:110, gold:220, art:"bossVdw",
+      quizzes:[
+        {q:"分子間力は共有結合に比べて？", correct:"ずっと弱い",
+         wrong:["ずっと強い","同じ強さ","存在しない"]},
+        {q:"分子結晶が電気を通さないのは？", correct:"電気を運ぶイオンや自由電子がないから",
+         wrong:["分子が動けないから","共有結合だから","金属だから"]},
+        {q:"氷が水に浮くことに関係する力は？", correct:"水素結合",
+         wrong:["金属結合","イオン結合","自由電子"]},
+        {q:"分子量が大きいほどファンデルワールス力は？", correct:"大きくなる傾向",
+         wrong:["小さくなる","変わらない","ゼロになる"]},
+      ]},
+  },
+  {
+    id:"ch9", no:9, title:"高分子化合物 ― 繰り返す巨大分子",
+    note:"小さな単位(単量体・モノマー)が多数つながった巨大分子が高分子(ポリマー)。つながる反応が重合。ポリエチレンやデンプン、タンパク質、PETなどが例。鎖が共有結合でつながっている。",
+    enemies:[
+      { key:"ch9_a", name:"モノマー・スライム", hp:8, exp:38, gold:48, art:"monomer",
+        quizzes:[
+          {q:"高分子をつくる小さな繰り返し単位を何という？", correct:"単量体（モノマー）",
+           wrong:["重合体","錯イオン","同位体"]},
+          {q:"多数の単量体がつながる反応を何という？", correct:"重合",
+           wrong:["電離","中和","昇華"]},
+          {q:"高分子を構成する繰り返し単位の数は一般に？", correct:"非常に多い",
+           wrong:["必ず2個","必ず4個","ゼロ"]},
+          {q:"天然ゴムやデンプンは？", correct:"天然高分子",
+           wrong:["金属","イオン結晶","単原子分子"]},
+        ]},
+      { key:"ch9_b", name:"ポリマー・サーペント", hp:9, exp:42, gold:56, art:"polymer",
+        quizzes:[
+          {q:"ポリエチレンの単量体は？", correct:"エチレン",
+           wrong:["エタノール","ベンゼン","メタン"]},
+          {q:"高分子の中で鎖をつないでいる結合は主に？", correct:"共有結合",
+           wrong:["イオン結合","金属結合","水素結合だけ"]},
+          {q:"次のうち天然高分子はどれ？", correct:"デンプン",
+           wrong:["塩化ナトリウム","二酸化炭素","アルゴン"]},
+          {q:"ポリエチレンは何の繰り返しでできる？", correct:"エチレン単位",
+           wrong:["塩化ナトリウム","水分子","アルゴン原子"]},
+        ]},
+    ],
+    boss:{ key:"ch9_boss", name:"連鎖の巨人 ポリメロス", hp:10, exp:120, gold:240, art:"bossPolymer",
+      quizzes:[
+        {q:"PET(ペットボトル)は何に分類される？", correct:"合成高分子",
+         wrong:["金属","イオン結晶","単原子分子"]},
+        {q:"タンパク質を構成する単量体は？", correct:"アミノ酸",
+         wrong:["グルコースのみ","エチレン","塩化物イオン"]},
+        {q:"付加重合と縮合重合の違いの説明として正しいのは？", correct:"縮合重合では水などの小分子がとれる",
+         wrong:["付加重合で必ず水がとれる","どちらも電離反応","どちらもイオン結合をつくる"]},
+        {q:"高分子が一般に示す性質は？", correct:"はっきりした融点を示しにくい",
+         wrong:["必ず気体","電気をよく通す","必ず水に溶ける"]},
+      ]},
+  },
+  {
+    id:"ch10", no:10, title:"共有結合の結晶 ― 究極の固体",
+    note:"非常に多数の原子が共有結合だけで三次元的につながった結晶。ダイヤモンド、黒鉛(グラファイト)、二酸化ケイ素SiO₂など。きわめて硬く融点が非常に高い。黒鉛は例外的に電気を通す。",
+    enemies:[
+      { key:"ch10_a", name:"ダイヤゴーレム", hp:9, exp:42, gold:54, art:"diamond",
+        quizzes:[
+          {q:"ダイヤモンドは何結晶？", correct:"共有結合の結晶",
+           wrong:["イオン結晶","分子結晶","金属結晶"]},
+          {q:"共有結合の結晶の性質は？", correct:"極めて硬く融点が非常に高い",
+           wrong:["やわらかく融点が低い","常温で液体","必ず電気を通す"]},
+          {q:"共有結合の結晶を構成する結合は？", correct:"共有結合",
+           wrong:["イオン結合","金属結合","分子間力"]},
+          {q:"ケイ素Siの単体の結晶は何結晶に近い？", correct:"共有結合の結晶",
+           wrong:["分子結晶","イオン結晶","金属結晶"]},
+        ]},
+      { key:"ch10_b", name:"黒鉛の番人", hp:10, exp:46, gold:62, art:"graphite",
+        quizzes:[
+          {q:"黒鉛(グラファイト)が電気を通すのは？", correct:"層内を動ける電子があるから",
+           wrong:["イオンがあるから","金属だから","水素結合のため"]},
+          {q:"二酸化ケイ素SiO₂は何結晶？", correct:"共有結合の結晶",
+           wrong:["分子結晶","イオン結晶","金属結晶"]},
+          {q:"ダイヤモンドと黒鉛のように同じ元素でできた別の単体を何という？", correct:"同素体",
+           wrong:["同位体","錯イオン","高分子"]},
+          {q:"ダイヤモンドと黒鉛の関係は？", correct:"同素体",
+           wrong:["同位体","錯体","合金"]},
+        ]},
+    ],
+    boss:{ key:"ch10_boss", name:"不壊の王 アダマス", hp:11, exp:140, gold:280, art:"bossDiamond",
+      quizzes:[
+        {q:"ダイヤモンドが非常に硬い理由は？", correct:"全原子が強い共有結合で立体的につながるから",
+         wrong:["イオン結合だから","分子間力で固まるから","自由電子の海があるから"]},
+        {q:"共有結合の結晶が一般に電気を通しにくいのは？", correct:"電子が結合に固定されているから",
+         wrong:["イオンがないから","分子だから","やわらかいから"]},
+        {q:"黒鉛が潤滑剤に使えるのは？", correct:"層状構造がはがれやすいから",
+         wrong:["液体だから","イオン結晶だから","金属だから"]},
+        {q:"ダイヤモンドの各炭素は何個の炭素と結合？", correct:"4個",
+         wrong:["2個","3個","6個"]},
+      ]},
+  },
+  {
+    id:"ch11", no:11, title:"金属結合 ― 自由電子の海の謎",
+    note:"金属原子が価電子を放出し、その電子(自由電子)を全体で共有してつくる結合が金属結合。自由電子が動けるため電気・熱をよく通し、金属光沢をもち、たたくと広がる(展性・延性)。",
+    enemies:[
+      { key:"ch11_a", name:"自由電子の渦", hp:10, exp:46, gold:58, art:"freeE",
+        quizzes:[
+          {q:"金属結合をつくるのは？", correct:"金属原子と自由電子",
+           wrong:["陽イオンと陰イオン","非金属どうし","分子どうし"]},
+          {q:"金属が電気をよく通すのは？", correct:"自由電子が動けるから",
+           wrong:["イオンが動くから","水素結合のため","共有結合だから"]},
+          {q:"金属の陽イオンの間を自由に動く電子を何という？", correct:"自由電子",
+           wrong:["価電子対","陰イオン","中性子"]},
+          {q:"金属が金属光沢をもつのは何が光を反射するから？", correct:"自由電子",
+           wrong:["イオン","共有電子対","原子核"]},
+        ]},
+      { key:"ch11_b", name:"展性メタルナイト", hp:11, exp:50, gold:66, art:"metalKnight",
+        quizzes:[
+          {q:"金属をたたくと薄く広がる性質を何という？", correct:"展性",
+           wrong:["電離","昇華","潮解"]},
+          {q:"金属光沢が生じるのは？", correct:"自由電子が光を反射するから",
+           wrong:["イオンの色","水素結合","共有電子対"]},
+          {q:"金属が引き伸ばして線にできる性質は？", correct:"延性",
+           wrong:["展性","脆性","揮発性"]},
+          {q:"合金は何を混ぜたもの？", correct:"複数の金属など",
+           wrong:["金属と気体だけ","イオン結晶","高分子"]},
+        ]},
+    ],
+    boss:{ key:"ch11_boss", name:"電子海の覇王 メタリオン", hp:12, exp:160, gold:320, art:"bossMetal",
+      quizzes:[
+        {q:"金属結合の『自由電子』とは？", correct:"特定の原子に束縛されず動き回る価電子",
+         wrong:["原子核内の電子","共有電子対","陰イオン"]},
+        {q:"金属が熱をよく伝えるのは？", correct:"自由電子が熱エネルギーを運ぶから",
+         wrong:["イオンが移動するから","分子間力のため","水素結合のため"]},
+        {q:"イオン結晶がもろいのに金属が変形に強いのは？", correct:"自由電子があり、ずれても結合が保たれるから",
+         wrong:["金属の方が軽いから","金属が分子だから","イオンがないから"]},
+        {q:"合金とは？", correct:"複数の金属(など)を混ぜた金属材料",
+         wrong:["金属の同位体","金属のイオン結晶","金属の高分子"]},
+      ]},
+  },
+];
+
+/* 総まとめラスボス: 全範囲から出題 */
+const FINAL_BOSS = {
+  key:"final", name:"結合の支配者 オムニボンド", hp:16, exp:500, gold:1000, art:"bossOmni",
+  quizzes:[
+    {q:"金属元素と非金属元素の間でできやすい結合は？", correct:"イオン結合",
+     wrong:["共有結合","金属結合","水素結合"]},
+    {q:"非金属どうしが電子対を共有してできる結合は？", correct:"共有結合",
+     wrong:["イオン結合","金属結合","配位結合だけ"]},
+    {q:"ダイヤモンドの結晶の分類は？", correct:"共有結合の結晶",
+     wrong:["分子結晶","イオン結晶","金属結晶"]},
+    {q:"水分子が極性をもつのは？", correct:"折れ線形で結合の極性が打ち消されないから",
+     wrong:["直線形だから","電気陰性度差がないから","金属結合だから"]},
+    {q:"アンモニウムイオンNH₄⁺の生成に関わる特別な結合は？", correct:"配位結合",
+     wrong:["イオン結合","金属結合","水素結合"]},
+    {q:"砂糖が水に溶けても電気を通さないのは？", correct:"電離してイオンを生じないから",
+     wrong:["溶けないから","自由電子があるから","金属だから"]},
+    {q:"金属が電気・熱をよく通す原因は？", correct:"自由電子",
+     wrong:["イオン","共有電子対","中性子"]},
+    {q:"メタンCH₄の分子の形は？", correct:"正四面体形",
+     wrong:["直線形","折れ線形","三角錐形"]},
+    {q:"ドライアイス(固体CO₂)の結晶は？", correct:"分子結晶",
+     wrong:["イオン結晶","共有結合の結晶","金属結晶"]},
+    {q:"多数の単量体がつながった巨大分子を何という？", correct:"高分子(ポリマー)",
+     wrong:["錯イオン","同素体","合金"]},
+    {q:"オクテット則で原子が目指す最外殻電子数は(一般に)？", correct:"8個",
+     wrong:["2個","4個","18個"]},
+    {q:"『似たものは似たものを溶かす』で、無極性物質が溶けやすいのは？", correct:"無極性溶媒",
+     wrong:["水","食塩水","希塩酸"]},
+  ],
+};
+
+/* ===== 隠しボス: 影のボーア（ラスボス撃破後に出現）=====
+   分子間力・水素結合・金属結合格子から高難度出題 */
+const SECRET_BOSS = {
+  key:"secret", name:"影のボーア博士", hp:20, exp:800, gold:1500, art:"bossShadow",
+  intro:"…よくぞラスボスを倒した。だが、まだ私を超えていない。私が隠してきた『真の難問』を見せよう。",
+  defeatLine:"見事だ…これで君は本物の化学者だ。塔の真の支配者は、君だよ。",
+  quizzes:[
+    {q:"水の沸点が同周期の水素化合物より異常に高い主因は？", correct:"分子間に水素結合がはたらくから",
+     wrong:["共有結合が強いから","分子量が大きいから","イオン結合があるから"]},
+    {q:"水素結合がはたらくのは、Hがどの原子と結合したときが代表的？", correct:"F・O・N（電気陰性度が大きく小さい原子）",
+     wrong:["C・Si","Na・K","Cl・Br"]},
+    {q:"氷が液体の水に浮くのは、水素結合により氷で何が起こるから？", correct:"すきまの多い構造をとり密度が小さくなる",
+     wrong:["分子が密に詰まる","共有結合が切れる","イオンになる"]},
+    {q:"ファンデルワールス力が分子量とともに大きくなるのは、主に何が増えるから？", correct:"瞬間的な電荷の偏り(分散力)が増えるから",
+     wrong:["イオンが増えるから","自由電子が増えるから","水素結合が増えるから"]},
+    {q:"金属の結晶格子で、金属イオンの間を満たして結合を担うのは？", correct:"自由電子(電子の海)",
+     wrong:["陰イオン","共有電子対","中性子"]},
+    {q:"金属が展性・延性を示すのは、変形しても何が結合を保つから？", correct:"自由電子が動いて金属結合を保つから",
+     wrong:["イオンが整列し直すから","共有結合が回転するから","水素結合が働くから"]},
+    {q:"面心立方格子・体心立方格子・六方最密構造は何の配列を表す？", correct:"金属結晶中の原子の並び方",
+     wrong:["分子の電子配置","イオンの電荷","共有結合の角度"]},
+    {q:"分子結晶が一般にやわらかく融点が低いのは？", correct:"分子間力が弱く、こわれやすいから",
+     wrong:["共有結合が弱いから","イオン結合だから","自由電子があるから"]},
+    {q:"HF・H₂O・NH₃で特に水素結合が強く現れる理由は？", correct:"電気陰性度が大きいF・O・NにHが直接結合しているから",
+     wrong:["分子量が大きいから","金属を含むから","二重結合だから"]},
+    {q:"金属が熱・電気の良導体であることと最も関係するのは？", correct:"格子中を自由に動く電子",
+     wrong:["強い水素結合","大きな分子間力","硬いイオン結晶"]},
+  ],
+};
+
+/* ===== 章クリアで登場する歴史化学者キャラ（もじり名）===== */
+/* unlockCh: その章をクリアすると登場 */
+const SCHOLARS = [
+  {key:"dalt", unlockCh:1, color:"#7a6cc4", name:"ドルト翁",
+   lines:["わしはドルト翁。万物は『原子』という粒からできておる、と説いた者をもじった姿じゃ。","原子が安定を求めて結びつく――その渇望こそ、すべての結合の始まりよ。"]},
+  {key:"berz", unlockCh:2, color:"#c98a3a", name:"ベルツの商人",
+   lines:["イオン結合、いい仕事をするね。プラスとマイナスが引かれ合って、頑丈な結晶になる。","元素記号の生みの親をもじった私が言うんだ、間違いないさ。"]},
+  {key:"arrh", unlockCh:3, color:"#2fb8a0", name:"アレニ嬢",
+   lines:["水に溶けてイオンに分かれる――電離の考えを唱えた人をもじったのが私。","電気を通すかどうかで、電解質か非電解質かが暴かれるのよ。"]},
+  {key:"lewi", unlockCh:4, color:"#9be25b", name:"ルイ先生",
+   lines:["電子を点で描いて『共有結合』を説明した人、それをもじったのが私だ。","電子対を分かち合う――非金属どうしの友情のような結合さ。"]},
+  {key:"gill", unlockCh:5, color:"#8a6cf0", name:"ギルス博士",
+   lines:["電子対は反発して、いちばん離れた形に落ち着く。VSEPRだ。","メタンは正四面体、水は折れ線。形には理由があるのだよ。"]},
+  {key:"wern", unlockCh:6, color:"#f06ca0", name:"ヴェル伯爵",
+   lines:["錯体化学の祖をもじった私だ。金属イオンに配位子が寄り添う――","一方的に電子対を贈る配位結合、なかなかロマンがあるだろう？"]},
+  {key:"paul", unlockCh:7, color:"#35e0e0", name:"ポーリン教授",
+   lines:["電気陰性度――その概念を広めた人をもじったのが私です。","極性を知れば『似たものは似たものを溶かす』理由が見えてきますよ。"]},
+  {key:"vdwa", unlockCh:8, color:"#9fb0c8", name:"ファン老",
+   lines:["か細い分子間力に名を残した者をもじったのが、この私。","弱くとも確か。水素結合は、水に特別な性質を与えておる。"]},
+  {key:"stau", unlockCh:9, color:"#5bbf6a", name:"シュタウ氏",
+   lines:["高分子という考えを確立した人、それをもじった私だ。","小さな単量体が手をつなぎ、巨大な鎖になる。繰り返しの美学だね。"]},
+  {key:"moh",  unlockCh:10, color:"#4a8af0", name:"モース鉱士",
+   lines:["硬さといえば私。ダイヤモンドは共有結合の結晶、究極の固体だ。","黒鉛は同じ炭素でも層状で、すべって書ける。同素体とは面白い。"]},
+  {key:"drud", unlockCh:11, color:"#e0a83a", name:"ドルーデ翁",
+   lines:["金属の自由電子モデルを唱えた人をもじったのが、わしじゃ。","電子の海がきらめき、熱と電気を運ぶ。金属光沢の正体よ。"]},
+];
+
+</script>
+<script>
+/* =========================================================
+   結合の塔 ― エンジン
+   章データ(CHAPTERS / FINAL_BOSS)から塔(ロビー+11章+ラスボス)を生成。
+   ・選択肢は毎回シャッフル(正解位置の偏りを排除)
+   ・近代ネオン実験室テーマ
+   ・セーブは saveState/loadState/resetState に集約(後でFirebase化)
+   ========================================================= */
+function $id(i){return document.getElementById(i);}
+function pixImg(a){ if(a&&a.img)return `<img src="${a.img}" alt="">`; if(a&&a.svg)return a.svg; return ""; }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* ===== カラーパレット(章ごとに色を変える) ===== */
+const C={cyan:"#35e0e0",magenta:"#e0489c",lime:"#9be25b",amber:"#e0a83a",violet:"#8a6cf0",
+  blue:"#4a8af0",red:"#e0485f",teal:"#2fb8a0",pink:"#f06ca0",green:"#5bbf6a",steel:"#9fb0c8"};
+
+/* ===== アート(差し替え自由: svg or img) =====
+   分子・原子モチーフの幾何ドット。差し替えたいときは ART_IMG にURLを足す。 */
+const ART_IMG={}; // 例: ART_IMG["hero"]="https://.../hero.png"
+function heroSprite(weapon){
+  let tool="";
+  if(weapon==="probe")  tool=`<circle cx="25" cy="9" r="2.4" fill="${C.cyan}"/><rect x="24" y="11" width="1.6" height="12" fill="#9fb0c8"/>`;
+  else if(weapon==="laser") tool=`<rect x="24" y="6" width="2" height="18" fill="${C.magenta}"/><circle cx="25" cy="6" r="2.6" fill="#fff"/>`;
+  else if(weapon==="reactor") tool=`<circle cx="25" cy="11" r="4" fill="none" stroke="${C.lime}" stroke-width="1.4"/><circle cx="25" cy="11" r="1.4" fill="${C.lime}"/>`;
+  else tool=`<rect x="24" y="10" width="1.6" height="12" fill="#7a86a0"/><circle cx="24.8" cy="9" r="1.8" fill="#aebacf"/>`;
+  return `<svg viewBox="0 0 32 32">
+    <ellipse cx="16" cy="29" rx="8" ry="2.2" fill="rgba(0,0,0,.35)"/>
+    <rect x="11" y="4" width="10" height="8" rx="3" fill="#e7c8a4"/>
+    <rect x="10" y="3" width="12" height="3.5" rx="2" fill="#3a4668"/>
+    <rect x="12.5" y="7" width="2" height="1.5" fill="#26304a"/><rect x="17.5" y="7" width="2" height="1.5" fill="#26304a"/>
+    <rect x="9" y="12" width="14" height="12" rx="4" fill="#2c6fb0"/>
+    <rect x="9" y="12" width="14" height="12" rx="4" fill="url(#coatg)"/>
+    <defs><linearGradient id="coatg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0e8"/><stop offset="1" stop-color="#2c6fb0"/></linearGradient></defs>
+    <rect x="14" y="12" width="4" height="12" fill="rgba(255,255,255,.18)"/>
+    <rect x="11" y="24" width="3.4" height="6" rx="1.4" fill="#26304a"/><rect x="17.6" y="24" width="3.4" height="6" rx="1.4" fill="#26304a"/>
+    ${tool}</svg>`;
+}
+function npcSprite(c){return `<svg viewBox="0 0 32 32">
+  <ellipse cx="16" cy="29" rx="8" ry="2.2" fill="rgba(0,0,0,.35)"/>
+  <rect x="11" y="4" width="10" height="8" rx="3" fill="#e7c8a4"/>
+  <rect x="10" y="3" width="12" height="3.5" rx="2" fill="${c}"/>
+  <rect x="12.5" y="7" width="2" height="1.5" fill="#26304a"/><rect x="17.5" y="7" width="2" height="1.5" fill="#26304a"/>
+  <rect x="9" y="12" width="14" height="12" rx="4" fill="${c}"/>
+  <rect x="14" y="12" width="4" height="12" fill="rgba(255,255,255,.16)"/>
+  <rect x="11" y="24" width="3.4" height="6" rx="1.4" fill="#2a3450"/><rect x="17.6" y="24" width="3.4" height="6" rx="1.4" fill="#2a3450"/></svg>`;}
+function portraitOf(c){return `<svg viewBox="0 0 38 46">
+  <defs><linearGradient id="pp${c.replace('#','')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2740"/><stop offset="1" stop-color="#0d1322"/></linearGradient></defs>
+  <rect width="38" height="46" fill="url(#pp${c.replace('#','')})"/>
+  <circle cx="19" cy="15" r="9" fill="#e7c8a4"/>
+  <rect x="9" y="5" width="20" height="7" rx="3" fill="${c}"/>
+  <rect x="14" y="13" width="3" height="2" fill="#26304a"/><rect x="21" y="13" width="3" height="2" fill="#26304a"/>
+  <rect x="17" y="18" width="4" height="1.4" fill="#b07a52"/>
+  <rect x="7" y="25" width="24" height="21" rx="5" fill="${c}"/>
+  <rect x="15" y="25" width="8" height="21" fill="rgba(255,255,255,.14)"/></svg>`;}
+
+/* --- モンスター(分子・結合モチーフ) 汎用ジェネレータ --- */
+function mAtom(c,c2){return `<svg viewBox="0 0 32 32">
+  <circle cx="16" cy="16" r="9" fill="${c}"/><circle cx="16" cy="16" r="9" fill="url(#ag)"/>
+  <defs><radialGradient id="ag"><stop offset="0" stop-color="rgba(255,255,255,.5)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></radialGradient></defs>
+  <circle cx="16" cy="16" r="13" fill="none" stroke="${c2}" stroke-width="1" opacity=".7"/>
+  <circle cx="29" cy="16" r="2" fill="${c2}"/>
+  <circle cx="12" cy="13" r="1.6" fill="#0a0e1a"/><circle cx="20" cy="13" r="1.6" fill="#0a0e1a"/>
+  <path d="M12 20 Q16 23 20 20" stroke="#0a0e1a" stroke-width="1.4" fill="none"/></svg>`;}
+function mDiatom(c,c2){return `<svg viewBox="0 0 32 32">
+  <rect x="9" y="14" width="14" height="3" fill="${c2}"/>
+  <circle cx="10" cy="15.5" r="7" fill="${c}"/><circle cx="22" cy="15.5" r="7" fill="${c2}"/>
+  <circle cx="8" cy="13" r="1.3" fill="#0a0e1a"/><circle cx="12" cy="13" r="1.3" fill="#0a0e1a"/>
+  <circle cx="20" cy="13" r="1.3" fill="#0a0e1a"/><circle cx="24" cy="13" r="1.3" fill="#0a0e1a"/></svg>`;}
+function mCrystal(c,c2){return `<svg viewBox="0 0 32 32">
+  <g stroke="${c2}" stroke-width="1">
+   <rect x="6" y="6" width="20" height="20" fill="none"/>
+   <line x1="6" y1="16" x2="26" y2="16"/><line x1="16" y1="6" x2="16" y2="26"/></g>
+  <circle cx="6" cy="6" r="3" fill="${c}"/><circle cx="16" cy="6" r="3" fill="${c2}"/><circle cx="26" cy="6" r="3" fill="${c}"/>
+  <circle cx="6" cy="16" r="3" fill="${c2}"/><circle cx="16" cy="16" r="3.4" fill="${c}"/><circle cx="26" cy="16" r="3" fill="${c2}"/>
+  <circle cx="6" cy="26" r="3" fill="${c}"/><circle cx="16" cy="26" r="3" fill="${c2}"/><circle cx="26" cy="26" r="3" fill="${c}"/></svg>`;}
+function mDrop(c,c2){return `<svg viewBox="0 0 32 32">
+  <path d="M16 4 C9 14 8 18 8 21 a8 8 0 0 0 16 0 C24 18 23 14 16 4Z" fill="${c}"/>
+  <path d="M16 4 C9 14 8 18 8 21 a8 8 0 0 0 16 0 C24 18 23 14 16 4Z" fill="url(#dg)"/>
+  <defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.4)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient></defs>
+  <circle cx="13" cy="19" r="1.5" fill="#0a0e1a"/><circle cx="19" cy="19" r="1.5" fill="#0a0e1a"/>
+  <path d="M13 23 Q16 25 19 23" stroke="#0a0e1a" stroke-width="1.3" fill="none"/></svg>`;}
+function mTetra(c,c2){return `<svg viewBox="0 0 32 32">
+  <g stroke="${c2}" stroke-width="1.4"><line x1="16" y1="6" x2="8" y2="24"/><line x1="16" y1="6" x2="24" y2="24"/><line x1="16" y1="6" x2="16" y2="18"/><line x1="8" y1="24" x2="24" y2="24"/></g>
+  <circle cx="16" cy="6" r="3.4" fill="${c}"/><circle cx="8" cy="24" r="3" fill="${c2}"/><circle cx="24" cy="24" r="3" fill="${c2}"/><circle cx="16" cy="18" r="3" fill="${c2}"/>
+  <circle cx="16" cy="13" r="0" /></svg>`;}
+function mHex(c,c2){return `<svg viewBox="0 0 32 32">
+  <polygon points="16,4 27,10 27,22 16,28 5,22 5,10" fill="${c}" stroke="${c2}" stroke-width="1.4"/>
+  <polygon points="16,10 22,13 22,19 16,22 10,19 10,13" fill="none" stroke="${c2}" stroke-width="1"/>
+  <circle cx="13" cy="15" r="1.5" fill="#0a0e1a"/><circle cx="19" cy="15" r="1.5" fill="#0a0e1a"/>
+  <path d="M13 19 Q16 21 19 19" stroke="#0a0e1a" stroke-width="1.3" fill="none"/></svg>`;}
+function mChain(c,c2){return `<svg viewBox="0 0 32 32">
+  <g stroke="${c2}" stroke-width="2.4" fill="none"><path d="M4 12 H28"/><path d="M4 20 H28"/></g>
+  <circle cx="7" cy="12" r="3" fill="${c}"/><circle cx="16" cy="12" r="3" fill="${c}"/><circle cx="25" cy="12" r="3" fill="${c}"/>
+  <circle cx="7" cy="20" r="3" fill="${c2}"/><circle cx="16" cy="20" r="3" fill="${c2}"/><circle cx="25" cy="20" r="3" fill="${c2}"/></svg>`;}
+function mWave(c,c2){return `<svg viewBox="0 0 32 32">
+  <path d="M3 16 Q8 6 13 16 T23 16 T33 16" fill="none" stroke="${c}" stroke-width="2.6"/>
+  <circle cx="16" cy="19" r="6.5" fill="${c2}" opacity=".85"/>
+  <circle cx="14" cy="18" r="1.3" fill="#0a0e1a"/><circle cx="18" cy="18" r="1.3" fill="#0a0e1a"/></svg>`;}
+function mMetal(c,c2){return `<svg viewBox="0 0 32 32">
+  <rect x="6" y="6" width="20" height="20" rx="3" fill="${c}"/>
+  <rect x="6" y="6" width="20" height="20" rx="3" fill="url(#mg)"/>
+  <defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset=".5" stop-color="rgba(255,255,255,0)"/><stop offset="1" stop-color="rgba(255,255,255,.3)"/></linearGradient></defs>
+  <circle cx="11" cy="12" r="1.4" fill="${c2}"/><circle cx="17" cy="14" r="1.4" fill="${c2}"/><circle cx="22" cy="11" r="1.4" fill="${c2}"/><circle cx="14" cy="19" r="1.4" fill="${c2}"/><circle cx="20" cy="20" r="1.4" fill="${c2}"/></svg>`;}
+function mBoss(c,c2){return `<svg viewBox="0 0 32 32">
+  <circle cx="16" cy="16" r="13" fill="none" stroke="${c2}" stroke-width="1" opacity=".6"/>
+  <ellipse cx="16" cy="16" rx="13" ry="6" fill="none" stroke="${c2}" stroke-width="1" opacity=".6" transform="rotate(60 16 16)"/>
+  <ellipse cx="16" cy="16" rx="13" ry="6" fill="none" stroke="${c2}" stroke-width="1" opacity=".6" transform="rotate(-60 16 16)"/>
+  <circle cx="16" cy="16" r="8" fill="${c}"/><circle cx="16" cy="16" r="8" fill="url(#bg2)"/>
+  <defs><radialGradient id="bg2"><stop offset="0" stop-color="rgba(255,255,255,.5)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></radialGradient></defs>
+  <rect x="11" y="13" width="3.5" height="3.5" rx="1" fill="${c2}"/><rect x="17.5" y="13" width="3.5" height="3.5" rx="1" fill="${c2}"/>
+  <path d="M12 21 Q16 24 20 21" stroke="#0a0e1a" stroke-width="1.6" fill="none"/>
+  <circle cx="29" cy="16" r="2.2" fill="${c2}"/><circle cx="3" cy="16" r="2.2" fill="${c2}"/></svg>`;}
+
+/* アート割り当て: 章データの art 名 → 描画関数 */
+const ARTMAP={
+  atom:()=>mAtom(C.cyan,C.amber), electron:()=>mAtom(C.violet,C.cyan), bossAtom:()=>mBoss(C.amber,C.cyan),
+  cation:()=>mAtom(C.amber,C.red), anion:()=>mAtom(C.blue,C.cyan), bossCrystal:()=>mCrystal(C.cyan,C.amber),
+  ionize:()=>mDrop(C.teal,C.cyan), sugar:()=>mHex(C.pink,C.amber), bossWater:()=>mBoss(C.blue,C.cyan),
+  shareBond:()=>mDiatom(C.lime,C.cyan), doubleBond:()=>mDiatom(C.green,C.amber), bossShare:()=>mBoss(C.lime,C.cyan),
+  vsepr:()=>mTetra(C.violet,C.cyan), tetra:()=>mTetra(C.cyan,C.lime), bossGeo:()=>mBoss(C.violet,C.lime),
+  coord:()=>mAtom(C.pink,C.cyan), complex:()=>mCrystal(C.violet,C.pink), bossCoord:()=>mBoss(C.pink,C.violet),
+  polar:()=>mDrop(C.cyan,C.magenta), nonpolar:()=>mDiatom(C.steel,C.cyan), bossSolvent:()=>mBoss(C.magenta,C.cyan),
+  vdw:()=>mAtom(C.steel,C.cyan), hbond:()=>mDrop(C.blue,C.lime), bossVdw:()=>mBoss(C.teal,C.cyan),
+  monomer:()=>mAtom(C.green,C.amber), polymer:()=>mChain(C.lime,C.green), bossPolymer:()=>mBoss(C.green,C.lime),
+  diamond:()=>mTetra(C.cyan,C.steel), graphite:()=>mHex(C.steel,C.cyan), bossDiamond:()=>mBoss(C.cyan,C.steel),
+  freeE:()=>mMetal(C.steel,C.cyan), metalKnight:()=>mMetal(C.amber,C.steel), bossMetal:()=>mBoss(C.steel,C.amber),
+  bossOmni:()=>mBoss(C.magenta,C.cyan),
+  bossShadow:()=>mBoss("#6b4a9c","#e0485f"),
+};
+function artFor(name){ if(ART_IMG[name])return {img:ART_IMG[name]}; const f=ARTMAP[name]; return {svg:f?f():mAtom(C.cyan,C.amber)}; }
+
+/* 章ポータル(番号入り・状態で色が変わる) */
+function portalArt(num, status){
+  // status: 'cleared' | 'open' | 'lock'
+  const ring = status==="cleared"?C.lime : status==="open"?C.cyan : "#46506e";
+  const fill = status==="lock"?"#2a3550":"#0e1424";
+  const txt  = status==="lock"?"#5a627a" : "#ffffff";
+  const numColor = status==="lock"?"#6b779a":"#ffffff";
+  const glow = status==="lock"?"":`<circle cx="16" cy="16" r="15" fill="${ring}" opacity="0.14"/>`;
+  const mark = status==="cleared"?`<text x="16" y="9" font-size="7" text-anchor="middle" fill="${C.lime}" font-family="sans-serif">✓</text>`:"";
+  return `<svg viewBox="0 0 32 32">
+    ${glow}
+    <circle cx="16" cy="16" r="13" fill="${fill}" stroke="${ring}" stroke-width="2"/>
+    <circle cx="16" cy="16" r="13" fill="none" stroke="${ring}" stroke-width="2" opacity="0.5"/>
+    ${mark}
+    <text x="16" y="21" font-size="13" font-weight="bold" text-anchor="middle" fill="${numColor}" font-family="sans-serif">${num}</text>
+  </svg>`;
+}
+function finalPortalArt(open){
+  const ring=open?C.magenta:"#46506e", fill=open?"#1a0e1a":"#2a3550";
+  return `<svg viewBox="0 0 32 32">
+    ${open?`<circle cx="16" cy="16" r="15" fill="${C.magenta}" opacity="0.18"/>`:""}
+    <circle cx="16" cy="16" r="13" fill="${fill}" stroke="${ring}" stroke-width="2"/>
+    <text x="16" y="21" font-size="15" font-weight="bold" text-anchor="middle" fill="${open?'#fff':'#6b779a'}" font-family="sans-serif">★</text>
+  </svg>`;
+}
+
+/* ===== 状態(セーブデータ) ===== */
+let state;
+function freshState(){return{
+  started:false, lv:1,exp:0,gold:0,hp:24,hpMax:24,
+  items:{}, owned:{}, equipW:null, equipA:null, forge:{},
+  achievements:[], px:0,py:0, area:0,
+  clearedChapters:[],     // クリアした章id
+  defeated:[], seenEnemies:[], notesUnlocked:[],
+  flags:{}, talkedCount:0, finalUnlocked:false, finalCleared:false,
+  secretCleared:false, scholarsMet:[],
+};}
+function expToNext(lv){return Math.round(9+lv*8);}
+
+/* ===== 装備/道具 ===== */
+const EQUIP={
+  pen   :{type:"W",name:"標準ピペット",dmg:0,price:0,  desc:"与ダメージ +0（初期）"},
+  probe :{type:"W",name:"イオン・プローブ",dmg:1,price:55, desc:"与ダメージ +1"},
+  laser :{type:"W",name:"分光レーザー",dmg:2,price:170,desc:"与ダメージ +2"},
+  reactor:{type:"W",name:"反応炉コア",dmg:3,price:420,desc:"与ダメージ +3（究極の触媒）"},
+  coat  :{type:"A",name:"実験用白衣",def:0,price:0, desc:"被ダメージ -0（初期）"},
+  gloves:{type:"A",name:"耐酸グローブ",def:1,price:70,desc:"被ダメージ -1"},
+  shield:{type:"A",name:"フード付き防護服",def:2,price:200,desc:"被ダメージ -2"},
+  field :{type:"A",name:"電子殻バリア",def:3,price:460,desc:"被ダメージ -3（オクテットの守り）"},
+};
+const POTIONS={
+  buffer:{name:"緩衝液パック",heal:16,price:18,desc:"HPを16回復"},
+  pure  :{name:"超純水アンプル",heal:999,price:80,desc:"HPを全回復"},
+};
+
+const ACH={
+  firstWin:{name:"初実験成功",desc:"最初の敵を倒した"},
+  scholar :{name:"見習い化学者",desc:"Lv5 に到達"},
+  talker  :{name:"対話の人",desc:"3人と話した"},
+  shopper :{name:"初めての補給",desc:"何か購入した"},
+  forger  :{name:"装備技師",desc:"装備を強化した"},
+  combo7  :{name:"連鎖反応",desc:"7コンボ達成"},
+  half    :{name:"折り返し",desc:"6章クリア"},
+  allCh   :{name:"全章制覇",desc:"11章すべてクリア"},
+  finalWin:{name:"結合の支配者を超えて",desc:"ラスボス撃破"},
+  dexMaster:{name:"分子標本コンプ",desc:"全モンスター記録"},
+  noteMaster:{name:"全教本マスター",desc:"全11単元を学んだ"},
+  secretWin:{name:"影を超えし者",desc:"隠しボス・影のボーアを撃破"},
+};
+
+/* =========================================================
+   ===== セーブシステム（Firebase / クラウドセーブ） =====
+   ・fb.user がいれば Firestore に保存/読込（クラウドセーブ）
+   ・未ログイン or Firebase未設定なら メモリのみ（ゲストプレイ）
+   ・保存は連打を避けるため少し遅延してまとめて書く(デバウンス)
+   ========================================================= */
+const fb = { app:null, auth:null, db:null, user:null, ready:false };
+let _saveTimer=null;
+
+function saveState(){
+  // クラウド保存(ログイン時のみ)。デバウンスして書き込み回数を抑える。
+  if(!fb.ready || !fb.user) return;       // ゲスト/未設定はメモリのみ
+  clearTimeout(_saveTimer);
+  _saveTimer=setTimeout(cloudSave, 800);
+}
+async function cloudSave(){
+  if(!fb.ready || !fb.user) return;
+  try{
+    const data=JSON.parse(JSON.stringify(state)); // 純粋なデータだけ
+    await fb.db.collection("saves").doc(fb.user.uid).set({
+      state:data, updatedAt:Date.now(),
+      name:fb.user.displayName||"", email:fb.user.email||""
+    });
+  }catch(e){ console.warn("cloudSave失敗:",e.message); }
+}
+async function cloudLoad(){
+  if(!fb.ready || !fb.user) return null;
+  try{
+    const doc=await fb.db.collection("saves").doc(fb.user.uid).get();
+    if(doc.exists && doc.data() && doc.data().state) return doc.data().state;
+  }catch(e){ console.warn("cloudLoad失敗:",e.message); }
+  return null;
+}
+function loadState(){ /* 互換: 起動時はinitで明示的にcloudLoadする */ }
+function resetState(){ state=freshState(); }
+
+/* クラウドのセーブを現在のstateに反映 */
+function applyLoaded(data){
+  if(!data) return false;
+  // freshStateを土台に、保存済みフィールドで上書き(項目追加に強い)
+  state = Object.assign(freshState(), data);
+  return true;
+}
+
+/* =========================================================
+   塔の構造を章データから自動生成
+   エリア0 = ロビー(各章ポータルが並ぶ大広間)
+   エリア1..11 = 各章(中の敵+章ボス)
+   エリア12 = ラスボスの間(全章クリアで解放)
+   ========================================================= */
+const TILE=34;
+let AREAS=[];
+function buildAreas(){
+  AREAS=[];
+  // --- ロビー ---
+  // 11個のポータル(章入口)を3列×4段くらいに配置した広間
+  const lobby={ name:"結合の塔・ロビー", kind:"lobby",
+    map:[
+    "################",
+    "#..............#",
+    "#.PP..PP..PP...#",
+    "#..............#",
+    "#.PP..PP..PP...#",
+    "#..............#",
+    "#.PP..PP..PP...#",
+    "#..............#",
+    "#.PP..@@..PP...#",
+    "#..............#",
+    "################",
+    ],
+    portals:[], npc:{x:8,y:9}, start:{x:7,y:9},
+  };
+  // ポータル座標(P の左上)を上から順に章1..11へ割り当て
+  const pcoords=[];
+  for(let y=0;y<lobby.map.length;y++)for(let x=0;x<lobby.map[0].length;x++)
+    if(lobby.map[y][x]==="P" && lobby.map[y][x-1]!=="P") pcoords.push({x,y});
+  CHAPTERS.forEach((ch,i)=>{ if(pcoords[i]) lobby.portals.push({x:pcoords[i].x,y:pcoords[i].y,chapter:i+1}); });
+  // ラスボスポータル: @ の位置
+  for(let y=0;y<lobby.map.length;y++)for(let x=0;x<lobby.map[0].length;x++)
+    if(lobby.map[y][x]==="@" && lobby.map[y][x-1]!=="@") lobby.finalPortal={x,y};
+  AREAS.push(lobby);
+
+  // --- 各章エリア(5種のレイアウトをローテーション) ---
+  const LAYOUTS=[
+    [ // 0: 二重リング
+    "################",
+    "#E...........E.#",
+    "#..####..####..#",
+    "#..#........#..#",
+    "#.....####.....#",
+    "#.....#BB#.....#",
+    "#.....#BB#.....#",
+    "#.....#..#.....#",
+    "#..#........#..#",
+    "#..####..####..#",
+    "#......XX......#",
+    "################",
+    ],
+    [ // 1: 斜め通路
+    "################",
+    "#....E....E....#",
+    "#..##......##..#",
+    "#.#..........#.#",
+    "#....#BB#......#",
+    "#....#BB#......#",
+    "#....#..#....#.#",
+    "#..##......##..#",
+    "#......XX......#",
+    "################",
+    ],
+    [ // 2: 十字回廊＋敵3
+    "################",
+    "#......E.......#",
+    "#..##.....##...#",
+    "#E.#..###..#..E#",
+    "#..#..#BB..#...#",
+    "#.....#BB......#",
+    "#..#..#..#.#...#",
+    "#..##.....##...#",
+    "#......XX......#",
+    "################",
+    ],
+    [ // 3: 中央島
+    "################",
+    "#E...........E.#",
+    "#..........#...#",
+    "#...######....E#",
+    "#...#.BB.#.....#",
+    "#...#.BB.#.....#",
+    "#...#....#.....#",
+    "#...#.##.#.....#",
+    "#.............E#",
+    "#......XX......#",
+    "################",
+    ],
+    [ // 4: 部屋連結
+    "################",
+    "#E..#....#...E.#",
+    "#...#....#....#",
+    "#........#....#",
+    "#..###BB##....#",
+    "#....#BB.#...E#",
+    "#....#...#....#",
+    "#....#.#.#....#",
+    "#.............#",
+    "#......XX......#",
+    "################",
+    ],
+  ];
+  CHAPTERS.forEach((ch,ci)=>{
+    const map=LAYOUTS[ci%LAYOUTS.length].slice();
+    AREAS.push({ name:"第"+ch.no+"章 "+ch.title.split(" ― ")[1], kind:"chapter",
+      chapterIndex:ci, map,
+    });
+  });
+
+  // --- ラスボスの間 ---
+  AREAS.push({ name:"頂上 ― 結合の支配者", kind:"final",
+    map:[
+    "################",
+    "#..............#",
+    "#..##########..#",
+    "#..#........#..#",
+    "#..#...BB...#..#",
+    "#..#...BB...#..#",
+    "#..#........#..#",
+    "#..####..####..#",
+    "#......XX......#",
+    "################",
+    ],
+  });
+
+  // --- 隠しボス・ボーアの間(ラスボス撃破後に解放) ---
+  AREAS.push({ name:"封印の研究室 ― 影のボーア", kind:"secret",
+    map:[
+    "################",
+    "#..............#",
+    "#....######....#",
+    "#....#....#....#",
+    "#....#.BB.#....#",
+    "#....#.BB.#....#",
+    "#....#....#....#",
+    "#....##..##....#",
+    "#......XX......#",
+    "################",
+    ],
+  });
+}
+
+/* 各章/ラスボスエリアの E(敵)/B(ボス)/X(出口) 座標を確定 */
+const POS={}; // areaIndex -> {enemies:[{key,x,y}], boss:{key,x,y}, exit:{x,y}}
+function resolvePositions(){
+  for(let ai=0;ai<AREAS.length;ai++){
+    const A=AREAS[ai]; const map=A.map;
+    const es=[],bs=[]; let exit=null;
+    for(let y=0;y<map.length;y++)for(let x=0;x<map[0].length;x++){
+      const c=map[y][x];
+      if(c==="E")es.push({x,y});
+      if(c==="B" && map[y][x-1]!=="B" && map[y-1][x]!=="B")bs.push({x,y}); // ボス枠の左上のみ
+      if(c==="X" && map[y][x-1]!=="X")exit={x,y};
+    }
+    const rec={enemies:[],boss:null,exit};
+    if(A.kind==="chapter"){
+      const ch=CHAPTERS[A.chapterIndex];
+      ch.enemies.forEach((e,i)=>{ if(es[i])rec.enemies.push({key:e.key,x:es[i].x,y:es[i].y}); });
+      if(bs[0])rec.boss={key:ch.boss.key,x:bs[0].x,y:bs[0].y};
+    }else if(A.kind==="final"){
+      if(bs[0])rec.boss={key:FINAL_BOSS.key,x:bs[0].x,y:bs[0].y};
+    }else if(A.kind==="secret"){
+      if(bs[0])rec.boss={key:SECRET_BOSS.key,x:bs[0].x,y:bs[0].y};
+    }
+    POS[ai]=rec;
+  }
+}
+
+/* ===== 章ボスのセリフ(登場/撃破) ===== */
+const BOSS_LINES={
+  ch1_boss:{intro:"原子の渇望をなめるな。安定を求める力、その本質を答えてみせよ！",defeat:"なるほど…満たされぬ殻の意味、確かに理解したようだな。"},
+  ch2_boss:{intro:"我が結晶格子は鉄壁。プラスとマイナスの引力、解けるかな？",defeat:"砕けた…イオン結合の本質、見事に見抜いたな。"},
+  ch3_boss:{intro:"水は嘘を暴く。電気を通すか否か――その正体を見極めよ！",defeat:"電解質と非電解質…君の眼は確かだ。"},
+  ch4_boss:{intro:"電子を分かち合う者よ。共有結合の真理を示せ！",defeat:"共有の絆…君はもう独りではないな。"},
+  ch5_boss:{intro:"形は嘘をつかぬ。電子対の反発が描く立体を当ててみよ！",defeat:"正四面体も折れ線も…形の理を制したか。"},
+  ch6_boss:{intro:"一方的な贈り物――配位結合の妙、理解しておるか？",defeat:"贈与の結合を見抜くとは…大したものだ。"},
+  ch7_boss:{intro:"似たものは似たものを溶かす。極性の秘密、解いてみせよ！",defeat:"溶かし溶かされ…君は理を悟った。"},
+  ch8_boss:{intro:"か細き分子間力を侮るな。水素結合の力、答えられるか？",defeat:"弱き力の確かさ…君は理解したのだな。"},
+  ch9_boss:{intro:"繰り返し連なる巨大分子。高分子の鎖を断てるか？",defeat:"連鎖は断たれた…見事な一撃だった。"},
+  ch10_boss:{intro:"我が身は不壊。共有結合の結晶、その硬さの理由を述べよ！",defeat:"砕けぬはずの私が…君の知識こそ最も硬い。"},
+  ch11_boss:{intro:"自由電子の海にのまれよ。金属結合の謎、解けるか！",defeat:"電子の海も鎮まった…君こそ塔の覇者にふさわしい。"},
+  final:{intro:"よくぞここまで。私は全ての結合を統べる者。全範囲の問い、受けてみよ！",defeat:"……すべての結合を、君は理解した。塔は君のものだ。"},
+};
+
+/* 敵/ボスのデータ参照(キーから) */
+const ENEMY_INDEX={}, BOSS_INDEX={};
+/* ★難易度・報酬カーブ: 章が進むほどHP・報酬・被ダメが増える★
+   章ci(0..10)に対して:
+   - 敵HP: base + 章ごとに増加(後半は武器/アイテムが要る強さ)
+   - ゴールド/EXP: 章係数で増加
+   - 被ダメ係数 hitMul: 後半ほど1発が痛い */
+function scaleEnemy(e,ci,isBoss){
+  const t=ci/10; // 0(第1章)→1(第11章)
+  let hp,gold,exp,hitMul;
+  if(isBoss){
+    // ボスHP: 章×成長 + 問題数ぶんの硬さ。後半ボスは長期戦
+    hp = Math.round(e.hp + ci*2.2 + ci*ci*0.18);          // 例:1章6→11章≒6+22+18≒…緩やかに急増
+    gold = Math.round(e.gold * (1 + t*1.6));
+    exp  = Math.round(e.exp  * (1 + t*1.4));
+    hitMul = 1 + t*0.9;                                   // ボスは被ダメ大
+  }else{
+    hp = Math.round(e.hp + ci*1.1 + ci*ci*0.06);
+    gold = Math.round(e.gold * (1 + t*1.7));
+    exp  = Math.round(e.exp  * (1 + t*1.3));
+    hitMul = 1 + t*0.7;
+  }
+  return {...e, hp, gold, exp, hitMul, baseHp:e.hp};
+}
+function indexData(){
+  CHAPTERS.forEach((ch,ci)=>{
+    ch.enemies.forEach(e=>ENEMY_INDEX[e.key]={...scaleEnemy(e,ci,false),chapterIndex:ci});
+    BOSS_INDEX[ch.boss.key]={...scaleEnemy(ch.boss,ci,true),chapterIndex:ci};
+  });
+  // ラスボス: 最強。問題数も多い(章データで12問)
+  BOSS_INDEX[FINAL_BOSS.key]={...FINAL_BOSS, hp:Math.round(FINAL_BOSS.hp*1.6+14), gold:FINAL_BOSS.gold, exp:FINAL_BOSS.exp, hitMul:2.0, baseHp:FINAL_BOSS.hp, chapterIndex:-1};
+  // 隠しボス・ボーア(分子間力/水素結合/金属結合格子の高難度)
+  BOSS_INDEX[SECRET_BOSS.key]={...SECRET_BOSS, hitMul:2.2, baseHp:SECRET_BOSS.hp, chapterIndex:-2};
+}
+function monById(key){ return ENEMY_INDEX[key]||BOSS_INDEX[key]; }
+function allMonKeys(){ return [...Object.keys(ENEMY_INDEX),...Object.keys(BOSS_INDEX)]; }
+function areaIndexByKind(kind){ for(let i=0;i<AREAS.length;i++)if(AREAS[i].kind===kind)return i; return -1; }
+
+/* ===== canvas地形(実験室タイル) ===== */
+const world=$id("world");
+const canvas=document.createElement("canvas");
+const ctx=canvas.getContext("2d");
+let MAP,COLS,ROWS;
+function walkable(x,y){
+  if(x<0||y<0||x>=COLS||y>=ROWS)return false;
+  return MAP[y][x]!=="#";
+}
+function drawTile(t,X,Y,x,y){
+  // 床: ダークタイル
+  ctx.fillStyle=((x+y)%2)?"#0e1424":"#101728"; ctx.fillRect(X,Y,TILE,TILE);
+  ctx.strokeStyle="rgba(53,224,224,.05)"; ctx.lineWidth=1; ctx.strokeRect(X+0.5,Y+0.5,TILE-1,TILE-1);
+  if(t==="#"){ // 壁(金属パネル)
+    ctx.fillStyle="#1a2238"; ctx.fillRect(X,Y,TILE,TILE);
+    ctx.fillStyle="#222d49"; ctx.fillRect(X+2,Y+2,TILE-4,TILE-4);
+    ctx.fillStyle="rgba(53,224,224,.12)"; ctx.fillRect(X+2,Y+2,TILE-4,2);
+  } else if(t==="P"){ // 章ポータル床(光る円)
+    ctx.fillStyle="#0e1424"; ctx.fillRect(X,Y,TILE,TILE);
+    const g=ctx.createRadialGradient(X+TILE/2,Y+TILE/2,2,X+TILE/2,Y+TILE/2,TILE/2);
+    g.addColorStop(0,"rgba(53,224,224,.5)"); g.addColorStop(1,"rgba(53,224,224,0)");
+    ctx.fillStyle=g; ctx.fillRect(X,Y,TILE,TILE);
+    ctx.strokeStyle="#35e0e0"; ctx.lineWidth=1.5; ctx.beginPath();
+    ctx.arc(X+TILE/2,Y+TILE/2,TILE/2-5,0,7); ctx.stroke();
+  } else if(t==="@"){ // ラスボスポータル
+    ctx.fillStyle="#0e1424"; ctx.fillRect(X,Y,TILE,TILE);
+    const g=ctx.createRadialGradient(X+TILE/2,Y+TILE/2,2,X+TILE/2,Y+TILE/2,TILE/2);
+    g.addColorStop(0,"rgba(224,72,156,.55)"); g.addColorStop(1,"rgba(224,72,156,0)");
+    ctx.fillStyle=g; ctx.fillRect(X,Y,TILE,TILE);
+    ctx.strokeStyle="#e0489c"; ctx.lineWidth=1.5; ctx.beginPath();
+    ctx.arc(X+TILE/2,Y+TILE/2,TILE/2-5,0,7); ctx.stroke();
+  } else if(t==="X"){ // 出口(緑のアーチ)
+    ctx.fillStyle="#0e1424"; ctx.fillRect(X,Y,TILE,TILE);
+    ctx.fillStyle="rgba(155,226,91,.25)"; ctx.fillRect(X+4,Y+2,TILE-8,TILE-4);
+    ctx.strokeStyle="#9be25b"; ctx.lineWidth=1.5; ctx.strokeRect(X+4,Y+2,TILE-8,TILE-4);
+  } else if(t==="B"){ // ボス台座
+    ctx.fillStyle="rgba(224,72,156,.1)"; ctx.fillRect(X,Y,TILE,TILE);
+  }
+}
+function drawMap(){ ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)drawTile(MAP[y][x],x*TILE,y*TILE,x,y); }
+
+/* ===== スプライト ===== */
+const sprites={};
+function clearSprites(){ for(const k in sprites){sprites[k].remove();delete sprites[k];} }
+function makeSprite(id,html,name,opt){
+  const el=document.createElement("div");
+  el.className="sprite bob"+(opt&&opt.boss?" boss":""); el.innerHTML=html;
+  if(name){const n=document.createElement("div");n.className="nameTag"+(opt&&opt.boss?" boss":"");n.textContent=name;el.appendChild(n);}
+  if(opt&&opt.portalLabel){const p=document.createElement("div");p.className="portalTag";p.textContent=opt.portalLabel;el.appendChild(p);}
+  world.appendChild(el); sprites[id]=el; return el;
+}
+function place(id,x,y){const el=sprites[id];if(!el)return;
+  const off=el.classList.contains("boss")?-12:-8;
+  el.style.left=(x*TILE-1)+"px"; el.style.top=(y*TILE+off)+"px";}
+
+function chapterUnlocked(chapterNo){
+  // 章1は常に解放。章Nは章N-1クリアで解放
+  if(chapterNo<=1)return true;
+  return state.clearedChapters.includes(CHAPTERS[chapterNo-2].id);
+}
+function buildSprites(){
+  clearSprites();
+  const A=AREAS[state.area], rec=POS[state.area];
+  if(A.kind==="lobby"){
+    // NPC
+    makeSprite("npc_guide", npcSprite(C.violet), "案内人ボーア博士"); place("npc_guide",A.npc.x,A.npc.y);
+    // 章ポータル
+    A.portals.forEach(p=>{
+      const ch=CHAPTERS[p.chapter-1];
+      const cleared=state.clearedChapters.includes(ch.id);
+      const unlocked=chapterUnlocked(p.chapter);
+      const status=cleared?"cleared":(unlocked?"open":"lock");
+      const themeName=ch.title.split(" ― ")[1];
+      const label=(cleared?"✓ ":(unlocked?"":"🔒 "))+"第"+p.chapter+"章 "+themeName;
+      makeSprite("portal_"+p.chapter, portalArt(p.chapter,status), null,{portalLabel:label});
+      place("portal_"+p.chapter,p.x,p.y);
+    });
+    // ラスボスポータル
+    if(A.finalPortal){
+      const open=state.finalUnlocked;
+      makeSprite("portal_final", finalPortalArt(open), null,
+        {portalLabel:open?"★ 結合の支配者（最終決戦）":"🔒 全11章クリアで解放"});
+      place("portal_final",A.finalPortal.x,A.finalPortal.y);
+    }
+    // 章クリアで増える歴史化学者キャラ(空き床に順次配置)
+    const spots=[{x:13,y:2},{x:13,y:3},{x:13,y:5},{x:13,y:6},{x:13,y:8},
+                 {x:3,y:1},{x:6,y:1},{x:9,y:1},{x:12,y:1},{x:1,y:5},{x:1,y:7}];
+    let si=0;
+    SCHOLARS.forEach(sc=>{
+      if(state.clearedChapters.includes(CHAPTERS[sc.unlockCh-1].id)){
+        const sp=spots[si++]; if(!sp)return;
+        // 床(壁でない)に置く。壁なら近接の床を探す
+        let px=sp.x,py=sp.y;
+        if(!walkable(px,py)){ const alt=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:px+dx,y:py+dy})).find(p=>walkable(p.x,p.y)); if(alt){px=alt.x;py=alt.y;} }
+        makeSprite("scholar_"+sc.key, npcSprite(sc.color), sc.name); place("scholar_"+sc.key,px,py);
+        A._scholarPos=A._scholarPos||{}; A._scholarPos[sc.key]={x:px,y:py};
+      }
+    });
+    // 隠しボスポータル(ラスボス撃破後に出現): 案内人の隣
+    if(state.flags.secretUnlocked && !state.secretCleared){
+      makeSprite("portal_secret", finalPortalArt(true), null,{portalLabel:"🌑 影のボーア（隠しボス）"});
+      // 案内人の左に配置
+      let sx=A.npc.x-2, sy=A.npc.y; if(!walkable(sx,sy)){sx=A.npc.x;sy=A.npc.y-1;}
+      A._secretPortal={x:sx,y:sy}; place("portal_secret",sx,sy);
+    }
+  } else {
+    // 敵
+    if(rec.enemies)rec.enemies.forEach(e=>{ if(!state.defeated.includes(e.key)){
+      const m=monById(e.key); makeSprite("enemy_"+e.key, pixImg(artFor(m.art)), m.name); place("enemy_"+e.key,e.x,e.y);}});
+    // ボス
+    if(rec.boss && !state.defeated.includes(rec.boss.key)){
+      const m=monById(rec.boss.key);
+      const remain = rec.enemies ? rec.enemies.filter(e=>!state.defeated.includes(e.key)).length : 0;
+      const bossLabel = remain>0 ? ("🔒 "+m.name) : m.name;
+      makeSprite("boss_"+rec.boss.key, pixImg(artFor(m.art)), bossLabel,{boss:true}); place("boss_"+rec.boss.key,rec.boss.x,rec.boss.y);}
+  }
+  makeSprite("player", pixImg(artFor("hero")||{svg:heroSprite(state.equipW)}), null);
+  sprites.player.innerHTML=heroSprite(state.equipW);
+  place("player",state.px,state.py);
+}
+function refreshPlayerSprite(){ if(sprites.player)sprites.player.innerHTML=heroSprite(state.equipW); }
+
+/* ===== カメラ・ミニマップ ===== */
+const VW=520,VH=340;
+function camera(){
+  let cx=state.px*TILE+TILE/2-VW/2, cy=state.py*TILE+TILE/2-VH/2;
+  cx=Math.max(0,Math.min(cx,Math.max(0,COLS*TILE-VW)));
+  cy=Math.max(0,Math.min(cy,Math.max(0,ROWS*TILE-VH)));
+  world.style.transform=`translate(${-cx}px,${-cy}px)`;
+}
+const mm=$id("minimap"), mmx=mm.getContext("2d");
+function drawMinimap(){
+  const sx=mm.width/COLS, sy=mm.height/ROWS;
+  mmx.clearRect(0,0,mm.width,mm.height);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const t=MAP[y][x]; let c="#101728";
+    if(t==="#")c="#1a2238"; else if(t==="P")c="#35e0e0"; else if(t==="@")c="#e0489c"; else if(t==="X")c="#9be25b"; else if(t==="B")c="#e0489c";
+    mmx.fillStyle=c; mmx.fillRect(x*sx,y*sy,Math.ceil(sx),Math.ceil(sy));
+  }
+  const rec=POS[state.area];
+  if(rec&&rec.enemies)rec.enemies.forEach(e=>{if(!state.defeated.includes(e.key)){mmx.fillStyle="#e0485f";mmx.fillRect(e.x*sx,e.y*sy,Math.ceil(sx),Math.ceil(sy));}});
+  mmx.fillStyle="#fff"; mmx.fillRect(state.px*sx,state.py*sy,Math.ceil(sx)+1,Math.ceil(sy)+1);
+}
+
+/* ===== エリアロード ===== */
+function loadArea(ai){
+  state.area=ai; const A=AREAS[ai];
+  MAP=A.map; COLS=MAP[0].length; ROWS=MAP.length;
+  canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
+  if(!canvas.parentNode)world.appendChild(canvas);
+  drawMap(); buildSprites();
+  $id("areaName").textContent=A.name;
+  drawMinimap();
+  playMusic(trackForArea(A));
+}
+
+/* ===== ステータス ===== */
+function itemCount(){let n=0;for(const k in state.items)n+=state.items[k];return n;}
+function refresh(){
+  $id("lv").textContent=state.lv; $id("exp").textContent=state.exp; $id("expN").textContent=expToNext(state.lv);
+  $id("gold").textContent=state.gold; $id("items").textContent=itemCount(); $id("ach").textContent=state.achievements.length;
+  $id("hp").textContent=state.hp; $id("hpMax").textContent=state.hpMax;
+  const r=state.hp/state.hpMax; $id("hpfill").style.width=(r*100)+"%";
+  $id("hpfill").style.background = r<0.3?"linear-gradient(90deg,#e0485f,#e0489c)":"linear-gradient(90deg,#9be25b,#35e0e0)";
+}
+function log(msg,sys){$id("log").innerHTML=(sys?'<span class="sys">▶ </span>':"")+msg;}
+
+/* ===== 派生(装備+強化) ===== */
+function forgeBonus(id){return state.forge[id]||0;}
+function attackPower(){const w=state.equipW?EQUIP[state.equipW]:null;return 1+(w?w.dmg:0)+(w?forgeBonus(state.equipW):0);}
+function defensePower(){const a=state.equipA?EQUIP[state.equipA]:null;return (a?a.def:0)+(a?forgeBonus(state.equipA):0);}
+function damageTaken(base){return Math.max(1,base-defensePower());}
+
+/* ===== 実績/レベル/トースト ===== */
+function unlock(id){if(state.achievements.includes(id))return;
+  state.achievements.push(id);toast("★ 実績: <b>"+ACH[id].name+"</b><br>"+ACH[id].desc);sfx("ach");refresh();saveState();}
+let tT;function toast(html){const t=$id("toast");t.innerHTML=html;t.classList.add("show");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("show"),3000);}
+function gainExp(n){state.exp+=n;let up=false;
+  while(state.exp>=expToNext(state.lv)){state.exp-=expToNext(state.lv);state.lv++;state.hpMax+=8;state.hp=state.hpMax;up=true;}
+  if(up){toast("⚛ レベルアップ! <b>Lv"+state.lv+"</b>（最大HP+8・全回復）");sfx("level");if(state.lv>=5)unlock("scholar");}}
+
+/* ===== BGM/効果音(Web Audio) ===== */
+let actx=null,mg=null,mTimer=null,curTrack=null,mi=0;
+/* ★BGMファイル差し替え設定★
+   ここにファイル名を入れると、その曲(mp3/m4a/ogg等)を再生する。
+   空文字 "" のままなら従来の自動生成シンセ音が鳴る。
+   ファイルは index.html と同じ場所(またはサブフォルダ)に置く。
+   例: finalboss:"bgm/finalboss.mp3", secretboss:"bgm/bohr.mp3"
+   ※著作権に注意。フリー音源か自作曲を使うこと。 */
+const MUSIC_FILES={
+  lobby:"", field:"", boss:"",
+  finalboss:"",   // ラスボス(結合の支配者)専用BGM。例: "bgm/finalboss.mp3"
+  secretboss:"",  // 隠しボス(影のボーア)専用BGM。例: "bgm/secret.mp3"
+};
+let audioEl=null;          // ファイルBGM用の<audio>
+function ensureAudio(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)();mg=actx.createGain();mg.gain.value=state.flags.bgmOff?0:0.1;mg.connect(actx.destination);}catch(e){}}}
+function tone(f,d,type,g,dest){if(!actx)return;const o=actx.createOscillator(),gn=actx.createGain();
+  o.type=type||"sine";o.frequency.value=f;gn.gain.setValueAtTime(0,actx.currentTime);
+  gn.gain.linearRampToValueAtTime(g||0.15,actx.currentTime+0.01);gn.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+d);
+  o.connect(gn);gn.connect(dest||actx.destination);o.start();o.stop(actx.currentTime+d);}
+const TRACKS={lobby:[523,587,659,587,523,494,440,494,523,0,659,587,523,494,440,0],
+  field:[440,523,659,587,523,440,392,440,494,523,587,523,494,440,392,0],
+  boss:[330,311,294,311,330,392,294,262,247,294,330,311,294,262,247,0],
+  finalboss:[294,277,262,277,294,349,262,233,220,262,294,277,262,233,196,0],
+  secretboss:[247,233,220,233,247,294,220,196,185,220,247,233,220,196,175,0]};
+function stopFileMusic(){ if(audioEl){audioEl.pause();audioEl.currentTime=0;audioEl=null;} }
+function trackForArea(A){ if(!A)return "field"; return A.kind==="final"?"finalboss":A.kind==="secret"?"secretboss":A.kind==="lobby"?"lobby":"field"; }
+function playMusic(name){
+  ensureAudio();
+  if(curTrack===name && (mTimer||audioEl))return;
+  curTrack=name; clearInterval(mTimer); mTimer=null; stopFileMusic();
+  if(state.flags.bgmOff)return;
+  // ファイルが指定されていれば、それを再生
+  const file=MUSIC_FILES[name];
+  if(file){
+    try{
+      audioEl=new Audio(file); audioEl.loop=true; audioEl.volume=0.5;
+      audioEl.play().catch(()=>{ /* 自動再生がブロックされたら無視(操作後に鳴る) */ });
+      return;
+    }catch(e){ /* 失敗時はシンセにフォールバック */ }
+  }
+  // シンセ音(従来)
+  if(!actx)return;
+  mi=0; const mel=TRACKS[name]||TRACKS.field;
+  const step=(name==="boss"||name==="finalboss"||name==="secretboss")?250:330;
+  const wave=(name==="boss"||name==="finalboss"||name==="secretboss")?"sawtooth":"sine";
+  mTimer=setInterval(()=>{if(state.flags.bgmOff)return;const f=mel[mi%mel.length];mi++;
+    if(f>0){tone(f,step/1000*0.9,wave,0.05,mg);tone(f/2,step/1000*0.9,"triangle",0.025,mg);}},step);}
+function sfx(k){ensureAudio();if(!actx||state.flags.bgmOff)return;
+  if(k==="correct"){tone(740,0.08,"sine",0.16);setTimeout(()=>tone(988,0.1,"sine",0.16),70);}
+  else if(k==="wrong"){tone(160,0.2,"sawtooth",0.16);}
+  else if(k==="win"){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,0.14,"sine",0.16),i*90));}
+  else if(k==="level"){[392,523,659,880].forEach((f,i)=>setTimeout(()=>tone(f,0.12,"triangle",0.16),i*70));}
+  else if(k==="ach"){[659,988].forEach((f,i)=>setTimeout(()=>tone(f,0.12,"sine",0.15),i*100));}
+  else if(k==="buy"){tone(880,0.06,"sine",0.14);setTimeout(()=>tone(1175,0.08,"sine",0.14),60);}
+  else if(k==="boss"){[110,110,147,110,98].forEach((f,i)=>setTimeout(()=>tone(f,0.22,"sawtooth",0.18),i*150));}
+  else if(k==="hit"){tone(120,0.1,"square",0.16);}}
+function toggleBgm(){ensureAudio();state.flags.bgmOff=!state.flags.bgmOff;if(mg)mg.gain.value=state.flags.bgmOff?0:0.1;
+  $id("bgmBtn").textContent=state.flags.bgmOff?"♪̸":"♪";
+  if(state.flags.bgmOff){clearInterval(mTimer);mTimer=null;stopFileMusic();}
+  else if(curTrack){const t=curTrack;curTrack=null;playMusic(t);}
+  saveState();}
+
+/* ===== 会話 ===== */
+const NPC_LINES={
+  guide:{name:"案内人ボーア博士",lines:[
+    "ようこそ『結合の塔』へ。私はボーア。この塔の案内人だ。",
+    "床に光る11のポータルが、化学結合の各章への入口。第1章から順に挑むといい。",
+    "章をクリアすると次の章が開く。全11章を制すれば、頂上の『結合の支配者』が現れる。",
+    "メニュー(M)の『教本』には学んだ単元がまとまる。『進行』で塔の踏破状況も見られるぞ。",
+    "私のそばで補給(回復薬・装備・強化)もできる。準備を整えて挑め。"]},
+};
+let dlg=null;
+function startDialogue(name,color,lines,onEnd){
+  dlg={lines,idx:0,onEnd};
+  $id("portrait").innerHTML=portraitOf(color);
+  $id("dlgName").textContent=name;
+  $id("dialogue").classList.add("show");
+  $id("dlgText").textContent=lines[0];
+}
+function talkGuide(){
+  // ラスボス撃破後はボーアが豹変して隠しボス戦を予告
+  if(state.flags.secretUnlocked && !state.secretCleared){
+    startDialogue("案内人ボーア博士","#6b4a9c",[
+      "よくぞ結合の支配者を倒した。だが…塔にはまだ秘密がある。",
+      "実は私自身、最も難しい問いを隠し持っていてね。",
+      "分子間力、水素結合、金属の結合格子――真に難解な領域だ。",
+      "私の左に『影』のポータルを開いた。挑む覚悟があるなら、来なさい。"]);
+    return;
+  }
+  startDialogue(NPC_LINES.guide.name,"#8a6cf0",NPC_LINES.guide.lines,()=>{
+    if(!state.flags.talkedGuide){state.flags.talkedGuide=true;state.talkedCount++;}
+    saveState(); openShop();
+  });
+}
+function talkScholar(key){
+  const sc=SCHOLARS.find(s=>s.key===key); if(!sc)return;
+  startDialogue(sc.name,sc.color,sc.lines,()=>{ if(!state.scholarsMet.includes(key)){state.scholarsMet.push(key);} saveState(); });
+}
+function advanceDialogue(){ if(!dlg)return; dlg.idx++;
+  if(dlg.idx>=dlg.lines.length){ $id("dialogue").classList.remove("show"); const cb=dlg.onEnd; dlg=null; if(cb)cb(); }
+  else $id("dlgText").textContent=dlg.lines[dlg.idx]; }
+
+/* ===== 移動 ===== */
+function uiOpen(){return $id("menu").classList.contains("show")||$id("shop").classList.contains("show")||$id("titlescreen").style.display!=="none";}
+function tryMove(dx,dy){
+  if(dlg||uiOpen()||$id("battle").style.display==="block")return;
+  const nx=state.px+dx, ny=state.py+dy;
+  const A=AREAS[state.area], rec=POS[state.area];
+  if(A.kind==="lobby"){
+    if(A.npc.x===nx&&A.npc.y===ny){talkGuide();return;}
+    // 化学者と会話
+    if(A._scholarPos){ for(const k in A._scholarPos){ const sp=A._scholarPos[k];
+      if(sp.x===nx&&sp.y===ny){talkScholar(k);return;} } }
+    // 隠しボスポータル
+    if(A._secretPortal && A._secretPortal.x===nx && A._secretPortal.y===ny){
+      if(state.flags.secretUnlocked && !state.secretCleared){
+        const sai=areaIndexByKind("secret"); state.area=sai; const sr=POS[sai];
+        state.px=sr.exit.x; state.py=sr.exit.y; loadArea(sai); camera(); refresh(); saveState();
+        log('<span class="sys">🌑 </span>封印の研究室へ。影のボーアが待つ…',false); return;
+      }
+    }
+    // 章ポータル
+    const p=A.portals.find(p=>p.x===nx&&p.y===ny);
+    if(p){ if(!chapterUnlocked(p.chapter)){toast("🔒 前の章をクリアすると開く");sfx("wrong");return;}
+      enterChapter(p.chapter); return; }
+    if(A.finalPortal&&A.finalPortal.x===nx&&A.finalPortal.y===ny){
+      if(!state.finalUnlocked){toast("🔒 全11章クリアで解放");sfx("wrong");return;}
+      const fai=areaIndexByKind("final"); state.area=fai; const fr=POS[fai];
+      state.px=fr.exit.x; state.py=fr.exit.y; loadArea(fai); camera(); refresh(); saveState();
+      log('<span class="sys">★ </span>頂上の間へ。結合の支配者が待つ…',false); return; }
+    if(!walkable(nx,ny))return;
+    state.px=nx;state.py=ny;place("player",nx,ny);camera();drawMinimap();saveState();return;
+  }
+  // 章 / ラスボスエリア
+  // ボスに触れる(その部屋の雑魚を全滅させるまでロック)
+  if(rec.boss && !state.defeated.includes(rec.boss.key) && rec.boss.x===nx && rec.boss.y===ny){
+    const remain = rec.enemies ? rec.enemies.filter(e=>!state.defeated.includes(e.key)).length : 0;
+    if(remain>0){
+      toast("🔒 ボスは手強い…まず部屋の敵を全て倒せ（残り"+remain+"体）");
+      sfx("wrong");
+      log('<span class="sys">🔒 </span>ボスを守る力場がある。先に部屋の<b>雑魚敵 残り'+remain+'体</b>を倒そう。',false);
+      return;
+    }
+    startBattle(rec.boss.key,true); return;
+  }
+  if(!walkable(nx,ny))return;
+  const e=rec.enemies&&rec.enemies.find(e=>e.x===nx&&e.y===ny&&!state.defeated.includes(e.key));
+  state.px=nx;state.py=ny;place("player",nx,ny);camera();drawMinimap();saveState();
+  if(e){startBattle(e.key,false);return;}
+  // 出口
+  if(rec.exit&&rec.exit.x===nx&&rec.exit.y===ny){ exitToLobby(); }
+}
+function enterChapter(no){
+  const ai=no; // エリアindex = 章番号(ロビーが0)
+  state.area=ai; const rec=POS[ai];
+  state.px=rec.exit.x; state.py=rec.exit.y;
+  loadArea(ai); camera(); refresh(); saveState();
+  const ch=CHAPTERS[no-1];
+  log('<span class="sys">🚪 </span>第'+no+'章『'+ch.title.split(" ― ")[1]+'』に入った。まず部屋の<b>雑魚敵を全て倒す</b>とボスの力場(🔒)が解ける。ボスを倒せば章クリア。下の<b>緑ゲート</b>でロビーへ戻れる。',false);
+}
+function exitToLobby(){
+  state.area=0; state.px=AREAS[0].start.x; state.py=AREAS[0].start.y;
+  loadArea(0); camera(); refresh(); saveState();
+  lobbyGuidance();
+}
+function lobbyGuidance(){
+  // 次に挑むべき章を案内
+  let next=0;
+  for(let i=1;i<=CHAPTERS.length;i++){ if(!state.clearedChapters.includes(CHAPTERS[i-1].id)){ next=i; break; } }
+  if(state.finalUnlocked && !state.finalCleared){
+    log('<span class="sys">🏛 </span>ロビー。全章クリア！ 中央の<b>★ポータル</b>に乗って最終決戦へ。',false);
+  } else if(next>0){
+    log('<span class="sys">🏛 </span>ロビー。次は<b>第'+next+'章</b>に挑戦できる。床の<b>「'+next+'」と書かれた青いポータル</b>に乗って入ろう。博士(紫)に話すと補給もできる。',false);
+  } else {
+    log('<span class="sys">🏛 </span>ロビー。光るポータルに乗ると各章へ。博士に話すと補給できる。',false);
+  }
+}
+
+/* ===== バトル(選択肢シャッフル) ===== */
+let cur=null,curBoss=false,eHpMax=0,eHp=0,turn=0,usedQ=[],combo=0,curQ=null;
+function startBattle(key,isBoss){
+  cur=key;curBoss=isBoss;const m=monById(key);
+  eHpMax=m.hp;eHp=m.hp;turn=0;usedQ=[];combo=0;
+  if(!state.seenEnemies.includes(key)){state.seenEnemies.push(key);
+    if(state.seenEnemies.length>=allMonKeys().length)unlock("dexMaster");}
+  $id("viewport").style.display="none";$id("battle").style.display="block";
+  $id("battle").classList.toggle("boss",isBoss);
+  const label = key==="secret"?"SECRET BOSS":(key==="final"?"FINAL BOSS":"CHAPTER BOSS");
+  $id("eName").innerHTML=(isBoss?'<span class="bosslabel">'+label+'</span>':"")+m.name;
+  $id("eArt").innerHTML=pixImg(artFor(m.art));
+  $id("ehpfill").style.width="100%";$id("battleActs").innerHTML="";
+  if(isBoss){ const tr = key==="final"?"finalboss" : (key==="secret"?"secretboss":"boss"); playMusic(tr); sfx("boss"); }
+  // ボスのintroセリフ
+  let intro="";
+  if(key==="secret")intro=SECRET_BOSS.intro;
+  else if(BOSS_LINES[key])intro=BOSS_LINES[key].intro;
+  if(intro)log('<span class="sys">💬 '+m.name+': </span>「'+intro+'」',false);
+  else log('<span class="sys">⚗ </span>'+m.name+' が立ちはだかる！ 正解で攻撃（与ダメ '+attackPower()+'）',false);
+  nextTurn();
+}
+function updateCombo(){$id("comboTag").textContent=combo>=2?("🔥"+combo+" combo"):"";}
+function nextTurn(){
+  turn++;$id("turnTag").textContent="第"+turn+"問";updateCombo();
+  const m=monById(cur);
+  let pool=m.quizzes.map((_,i)=>i).filter(i=>!usedQ.includes(i));
+  if(pool.length===0){usedQ=[];pool=m.quizzes.map((_,i)=>i);}
+  const qi=pool[(Math.random()*pool.length)|0];usedQ.push(qi);
+  const base=m.quizzes[qi];
+  // ★選択肢シャッフル
+  const opts=shuffle([{t:base.correct,ok:true},...base.wrong.map(w=>({t:w,ok:false}))]);
+  curQ={opts};
+  const ch=CHAPTERS[m.chapterIndex];
+  let topic;
+  if(m.chapterIndex>=0) topic="【第"+ch.no+"章 "+ch.title.split(" ― ")[1]+"】";
+  else if(m.chapterIndex===-2) topic="【高難度：分子間力・水素結合・金属結合格子】";
+  else topic="【総まとめ：全範囲】";
+  $id("quizTopic").textContent=topic;
+  $id("quizQ").textContent=base.q;
+  const box=$id("choices");box.innerHTML="";
+  opts.forEach((o,i)=>{const b=document.createElement("button");b.className="choice";b.textContent=o.t;
+    b.onclick=()=>answer(i,b);box.appendChild(b);});
+  renderBattleActs();
+}
+function renderBattleActs(){const acts=$id("battleActs");acts.innerHTML="";
+  for(const id in state.items){if(state.items[id]>0){const b=document.createElement("button");b.className="miniAct";
+    b.textContent="🧪 "+POTIONS[id].name+"("+state.items[id]+")";b.onclick=()=>{useItem(id);renderBattleActs();};acts.appendChild(b);}}}
+function answer(i,btn){
+  document.querySelectorAll(".choice").forEach(b=>b.disabled=true);
+  const o=curQ.opts[i], m=monById(cur);
+  if(o.ok){
+    combo++;let dmg=attackPower();if(combo>=3)dmg+=1;if(combo>=7)unlock("combo7");
+    btn.classList.add("correct");sfx("correct");
+    const art=$id("eArt");art.classList.add("hit");setTimeout(()=>art.classList.remove("hit"),300);
+    eHp-=dmg;$id("ehpfill").style.width=Math.max(0,eHp/eHpMax*100)+"%";updateCombo();
+    if(eHp<=0)setTimeout(winBattle,650);
+    else{log("正解！ "+dmg+"ダメージ"+(combo>=3?"（コンボ+1）":"")+"。");setTimeout(nextTurn,750);}
+  }else{
+    combo=0;updateCombo();btn.classList.add("wrong");sfx("wrong");
+    // 正解を光らせる
+    curQ.opts.forEach((oo,idx)=>{if(oo.ok)document.querySelectorAll(".choice")[idx].classList.add("correct");});
+    const base=Math.round((curBoss?7:5)*(m.hitMul||1));const dmg=damageTaken(base);
+    state.hp=Math.max(0,state.hp-dmg);refresh();
+    log("不正解… "+dmg+"ダメージ。");
+    if(state.hp<=0){setTimeout(gameOver,750);return;}
+    setTimeout(nextTurn,1500);
+  }
+}
+function winBattle(){
+  const battleKey=cur, wasBoss=curBoss; // endBattleで消える前に退避
+  const m=monById(cur);sfx("win");
+  const ci=m.chapterIndex;
+  if(ci>=0){const ch=CHAPTERS[ci]; if(!state.notesUnlocked.includes(ch.id)){state.notesUnlocked.push(ch.id);
+    toast("📖 教本に『第"+ch.no+"章』を記録");
+    if(state.notesUnlocked.length>=CHAPTERS.length)unlock("noteMaster");}}
+  state.defeated.push(cur);
+  const sp=sprites["enemy_"+cur]||sprites["boss_"+cur];if(sp){sp.remove();}
+  state.gold+=m.gold;gainExp(m.exp);
+  if(!state.achievements.includes("firstWin")){addItem("buffer",1);unlock("firstWin");}
+  // 章ボス撃破 → 章クリア
+  if(wasBoss && battleKey!=="final" && battleKey!=="secret"){
+    const ch=CHAPTERS[ci];
+    if(!state.clearedChapters.includes(ch.id)){state.clearedChapters.push(ch.id);
+      toast("✓ 第"+ch.no+"章クリア！ 次の章が解放");
+      const dropMap={1:"gloves",2:"probe",4:"shield",6:"laser",8:"field",10:"reactor"};
+      if(dropMap[ch.no]&&!state.owned[dropMap[ch.no]]){state.owned[dropMap[ch.no]]=true;toast("⚗ "+EQUIP[dropMap[ch.no]].name+" を入手！（装備可）");}
+      if(state.clearedChapters.length>=6)unlock("half");
+      if(state.clearedChapters.length>=CHAPTERS.length){unlock("allCh");state.finalUnlocked=true;
+        toast("🌟 全11章制覇！ 頂上の封印が解けた…");}
+    }
+  }
+  if(battleKey==="final"){ state.finalCleared=true; unlock("finalWin"); state.flags.secretUnlocked=true; }
+  if(battleKey==="secret"){ state.secretCleared=true; unlock("secretWin"); }
+  refresh();saveState();endBattle();
+
+  // 撃破セリフ
+  let defeatLine="";
+  if(battleKey==="secret")defeatLine=SECRET_BOSS.defeatLine;
+  else if(BOSS_LINES[battleKey])defeatLine=BOSS_LINES[battleKey].defeat;
+
+  log('<span class="sys">🎉 </span>'+m.name+' を打ち破った！ EXP+'+m.exp+' / ⬡+'+m.gold,false);
+
+  if(battleKey==="final"){
+    // EDへ
+    setTimeout(()=>{ if(defeatLine)log('<span class="sys">💬 </span>「'+defeatLine+'」',false); },500);
+    setTimeout(()=>playEnding(),1600);
+  } else if(battleKey==="secret"){
+    setTimeout(()=>{ if(defeatLine)log('<span class="sys">💬 </span>「'+defeatLine+'」',false);
+      toast("🌑 <b>隠しボス・影のボーアを撃破！</b><br>真のクリアおめでとう！"); },600);
+  } else if(wasBoss){
+    setTimeout(()=>{ if(defeatLine)log('<span class="sys">💬 </span>「'+defeatLine+'」 ── 下の<b>緑ゲート</b>でロビーへ。',false);
+      else log('<span class="sys">🚪 </span>章クリア！ 下の緑ゲートからロビーへ。',false); },700);
+  } else {
+    const rec=POS[state.area];
+    const remain=rec.enemies?rec.enemies.filter(e=>!state.defeated.includes(e.key)).length:0;
+    // ボスの施錠表示を更新(全滅したら鍵が外れる)
+    if(rec.boss && !state.defeated.includes(rec.boss.key) && sprites["boss_"+rec.boss.key]){
+      const tag=sprites["boss_"+rec.boss.key].querySelector(".nameTag");
+      if(tag){ const bm=monById(rec.boss.key); tag.textContent = remain>0 ? ("🔒 "+bm.name) : bm.name; }
+    }
+    setTimeout(()=>{
+      if(remain>0) log('<span class="sys">▶ </span>残りの<b>雑魚敵 '+remain+'体</b>。全て倒すとボスの力場が解ける。',false);
+      else log('<span class="sys">🔓 </span>雑魚を一掃！ ボスの力場が解けた。中央の<b>ボス</b>に挑もう！',false);
+    },700);
+  }
+}
+function endBattle(){$id("battle").style.display="none";$id("battle").classList.remove("boss");
+  $id("viewport").style.display="block";cur=null;curBoss=false;
+  const A=AREAS[state.area];
+  const tr = A.kind==="final"?"finalboss" : A.kind==="secret"?"secretboss" : A.kind==="lobby"?"lobby":"field";
+  playMusic(tr); drawMinimap();}
+
+/* ===== エンディング ===== */
+function playEnding(){
+  const scholarsList = SCHOLARS.filter(s=>state.clearedChapters.includes(CHAPTERS[s.unlockCh-1].id)).map(s=>s.name).join("　");
+  const lines=[
+    `<div class="edArt">${mBoss(C.cyan,C.magenta)}</div>`,
+    `<h2>結合の塔 ― CLEAR</h2>`,
+    `<div class="edLine">あなたは化学結合の11の試練を越え、</div>`,
+    `<div class="edLine">『結合の支配者』を打ち倒した。</div>`,
+    `<div class="edLine edDim">原子の渇望から、自由電子の海まで――</div>`,
+    `<div class="edLine edDim">結合の理は、いまあなたの手の中にある。</div>`,
+    `<div class="edHead">― 踏破した章 ―</div>`,
+    ...CHAPTERS.map(ch=>`<div class="edLine edDim">第${ch.no}章　${ch.title.split(" ― ")[1]}</div>`),
+    `<div class="edHead">― 出会った化学者たち ―</div>`,
+    `<div class="edLine edDim">${scholarsList||"（ロビーで再会できる）"}</div>`,
+    `<div class="edHead">― 冒険の記録 ―</div>`,
+    `<div class="edLine">最終レベル <b style="color:var(--cyan)">${state.lv}</b></div>`,
+    `<div class="edLine">解除した実績 <b style="color:var(--magenta)">${state.achievements.length}</b> / ${Object.keys(ACH).length}</div>`,
+    `<div class="edLine">記録した分子 <b style="color:var(--lime)">${state.seenEnemies.length}</b></div>`,
+    `<div class="edHead">― STAFF ―</div>`,
+    `<div class="edLine edDim">企画・原案　あなた</div>`,
+    `<div class="edLine edDim">化学監修　化学基礎（化学結合分野）</div>`,
+    `<div class="edLine edDim">制作協力　Claude</div>`,
+    `<div class="edLine" style="margin-top:20px;color:var(--cyan)">…だが、塔にはまだ秘密が残されている。</div>`,
+    `<div class="edLine edDim">（ロビーの案内人ボーアに話しかけてみよう）</div>`,
+    `<div class="edLine" style="margin:24px 0;font-size:18px;color:var(--magenta)">★ THANK YOU FOR PLAYING ★</div>`,
+  ];
+  $id("edScroll").innerHTML=lines.join("");
+  const ed=$id("ending"); ed.classList.add("show");
+  playMusic("lobby");
+  // スクロール開始
+  requestAnimationFrame(()=>ed.classList.add("run"));
+  setTimeout(()=>{ $id("edClose").style.display="block"; },5000);
+}
+function closeEnding(){
+  const ed=$id("ending"); ed.classList.remove("show","run"); $id("edClose").style.display="none";
+  // ロビーへ戻す(隠しボスが解放されている)
+  state.area=0; state.px=AREAS[0].start.x; state.py=AREAS[0].start.y;
+  loadArea(0); camera(); refresh(); saveState();
+  log('<span class="sys">🏛 </span>ロビーに戻った。案内人ボーアに話しかけると…？',false);
+}
+function gameOver(){
+  endBattle();sfx("hit");
+  // ペナルティ: そのエリアの敵リポップ(ボス除く既存仕様に倣い、章内通常敵を復活)
+  const rec=POS[state.area];
+  if(rec&&rec.enemies){const keys=rec.enemies.map(e=>e.key);state.defeated=state.defeated.filter(k=>!keys.includes(k));}
+  state.hp=state.hpMax;
+  const A=AREAS[state.area];
+  if(A.kind==="lobby"){state.px=A.start.x;state.py=A.start.y;}
+  else{state.px=rec.exit.x;state.py=rec.exit.y;}
+  buildSprites();camera();refresh();drawMinimap();saveState();
+  log('<span class="sys">💀 </span>倒れた…『'+A.name+'』の入口に戻され、HP回復。敵も復活した。再挑戦！',false);
+}
+
+/* ===== 道具 ===== */
+function addItem(id,n){state.items[id]=(state.items[id]||0)+n;}
+function useItem(id){if(!state.items[id]||state.items[id]<=0)return;const p=POTIONS[id];
+  if(state.hp>=state.hpMax){toast("HPは満タンだ");return;}
+  state.hp=Math.min(state.hpMax,state.hp+p.heal);state.items[id]--;if(state.items[id]<=0)delete state.items[id];
+  sfx("buy");refresh();saveState();if($id("menu").classList.contains("show"))renderMenu();toast("🧪 "+p.name+"を使った");}
+
+/* ===== メニュー ===== */
+function openMenu(){if(dlg||cur||$id("titlescreen").style.display!=="none")return;$id("menu").classList.add("show");renderMenu();}
+function closeMenu(){$id("menu").classList.remove("show");}
+function switchTab(n){document.querySelectorAll("#menu .tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===n));
+  document.querySelectorAll("#menu .panel").forEach(p=>p.classList.remove("show"));$id("panel-"+n).classList.add("show");}
+function renderMenu(){
+  const w=state.equipW?EQUIP[state.equipW]:null,a=state.equipA?EQUIP[state.equipA]:null;
+  $id("panel-status").innerHTML=`<div class="statLine">
+    ⚛ レベル <b>${state.lv}</b><br>❤ HP <b>${state.hp}</b> / ${state.hpMax}<br>
+    ✨ EXP <b>${state.exp}</b> / ${expToNext(state.lv)}<br>⬡ 所持 <b>${state.gold}</b><br>
+    🗡 与ダメージ <b>${attackPower()}</b>（${w?w.name+(forgeBonus(state.equipW)?" +"+forgeBonus(state.equipW):""):"素手"}）<br>
+    🛡 防御 <b>${defensePower()}</b>（${a?a.name+(forgeBonus(state.equipA)?" +"+forgeBonus(state.equipA):""):"なし"}）<br>
+    📖 学んだ章 <b>${state.notesUnlocked.length}</b> / ${CHAPTERS.length}<br>
+    🏆 章クリア <b>${state.clearedChapters.length}</b> / ${CHAPTERS.length}</div>`;
+  // 道具
+  let ih="";for(const id in state.items){const p=POTIONS[id];
+    ih+=`<div class="row"><div class="info">${p.name} ×${state.items[id]}<div class="sub">${p.desc}</div></div><button class="actBtn" onclick="useItem('${id}')">使う</button></div>`;}
+  $id("panel-items").innerHTML=ih||'<div class="empty">道具を持っていない。</div>';
+  // 装備
+  $id("panel-equip").innerHTML=equipPanel("W","◆ 武器（分析装置）","pen")+equipPanel("A","◆ 防具（保護具）","coat");
+  // 進行
+  let ph='<div class="progGrid">';
+  CHAPTERS.forEach((ch,i)=>{const cleared=state.clearedChapters.includes(ch.id);const open=chapterUnlocked(i+1);
+    ph+=`<div class="progRow"><span class="badge ${cleared?'clear':(open?'open':'lock')}">${cleared?'CLEAR':(open?'OPEN':'LOCK')}</span><span>第${ch.no}章 ${ch.title.split(" ― ")[1]}</span></div>`;});
+  ph+=`<div class="progRow"><span class="badge ${state.finalCleared?'clear':(state.finalUnlocked?'open':'lock')}">${state.finalCleared?'CLEAR':(state.finalUnlocked?'OPEN':'LOCK')}</span><span>★ 総まとめ：結合の支配者</span></div></div>`;
+  $id("panel-prog").innerHTML=ph;
+  // 図鑑
+  let dh='<div class="dexGrid">';
+  allMonKeys().forEach(key=>{const seen=state.seenEnemies.includes(key);const m=monById(key);
+    dh+=`<div class="dexCard ${seen?'':'unknown'}">${pixImg(artFor(m.art))}<br>${seen?m.name:"？？？"}</div>`;});
+  dh+="</div>";$id("panel-dex").innerHTML=dh;
+  // 教本
+  let nh="";CHAPTERS.forEach(ch=>{const ok=state.notesUnlocked.includes(ch.id);
+    nh+=`<div class="noteItem ${ok?'':'locked'}"><h4>${ok?("第"+ch.no+"章 "+ch.title.split(" ― ")[1]):("第"+ch.no+"章 ？？？（未習得）")}</h4>${ok?ch.note:"この章のボスを倒すと解放される。"}</div>`;});
+  $id("panel-note").innerHTML=nh;
+  // 実績
+  let ah="";for(const k in ACH){const ok=state.achievements.includes(k);
+    ah+=`<div class="row ${ok?'':'locked'}"><div class="info">${ok?'🏆':'🔒'} ${ACH[k].name}<div class="sub">${ACH[k].desc}</div></div></div>`;}
+  $id("panel-ach").innerHTML=ah;
+}
+function equipPanel(type,label,base){let h=`<div class="sub" style="margin:4px 0 6px;">${label}</div>`,has=false;
+  for(const id in EQUIP){if(EQUIP[id].type!==type)continue;if(!state.owned[id]&&id!==base)continue;has=true;
+    const on=(type==="W"?state.equipW:state.equipA)===id;const fb=forgeBonus(id);
+    h+=`<div class="row"><div class="info">${EQUIP[id].name}${fb?" +"+fb:""}<div class="sub">${EQUIP[id].desc}</div></div>
+      <button class="actBtn ${on?'equipped':''}" onclick="equip('${id}')">${on?'装備中':'装備'}</button></div>`;}
+  if(!has)h+='<div class="empty">未所持</div>';return h;}
+function equip(id){const e=EQUIP[id];if(e.type==="W")state.equipW=id;else state.equipA=id;
+  refreshPlayerSprite();refresh();saveState();renderMenu();sfx("buy");toast("🔧 "+e.name+"を装備");}
+
+/* ===== 補給所 ===== */
+function openShop(){$id("shop").classList.add("show");switchSTab("buy");renderShop();}
+function closeShop(){$id("shop").classList.remove("show");if(AREAS[state.area]&&AREAS[state.area].kind==="lobby")lobbyGuidance();}
+function switchSTab(n){document.querySelectorAll("#shop .tab").forEach(t=>t.classList.toggle("active",t.dataset.stab===n));
+  document.querySelectorAll("#shop .panel").forEach(p=>p.classList.remove("show"));$id("spanel-"+n).classList.add("show");if(n==="forge")renderForge();}
+function renderShop(){$id("shopGold").textContent=state.gold;
+  let h='<div class="sub" style="margin-bottom:6px;">◆ 消耗品</div>';
+  for(const id in POTIONS){const p=POTIONS[id];h+=shopRow(p.name,p.desc,p.price,"buyPotion('"+id+"')",false);}
+  h+='<div class="sub" style="margin:8px 0 6px;">◆ 装置・保護具</div>';
+  for(const id in EQUIP){const e=EQUIP[id];if(e.price<=0)continue;h+=shopRow(e.name,e.desc,e.price,"buyEquip('"+id+"')",state.owned[id]);}
+  $id("shopList").innerHTML=h;}
+function shopRow(name,desc,price,onclick,owned){return `<div class="row"><div class="info">${name}<div class="sub">${desc} ／ ⬡${price}</div></div>
+  <button class="actBtn" ${owned?'disabled':''} onclick="${onclick}">${owned?'購入済':'買う'}</button></div>`;}
+function buyPotion(id){const p=POTIONS[id];if(state.gold<p.price){toast("⬡ 足りない");return;}
+  state.gold-=p.price;addItem(id,1);unlock("shopper");sfx("buy");refresh();saveState();renderShop();toast("🛍 "+p.name+"を購入");}
+function buyEquip(id){const e=EQUIP[id];if(state.owned[id]){toast("もう持っている");return;}if(state.gold<e.price){toast("⬡ 足りない");return;}
+  state.gold-=e.price;state.owned[id]=true;unlock("shopper");sfx("buy");refresh();saveState();renderShop();toast("🛍 "+e.name+"を購入（装備可）");}
+function forgeCost(id){return (forgeBonus(id)+1)*60;}
+function renderForge(){$id("shopGold").textContent=state.gold;
+  let h='<div class="sub" style="margin-bottom:6px;">所持装備を強化（+1ごとに効果UP・最大+5）</div>',any=false;
+  for(const id in EQUIP){if(!state.owned[id])continue;any=true;const fb=forgeBonus(id),cost=forgeCost(id),max=fb>=5;
+    h+=`<div class="row"><div class="info">${EQUIP[id].name} +${fb}<div class="sub">${EQUIP[id].type==="W"?"与ダメ":"防御"} +1 ／ ${max?"最大":"⬡"+cost}</div></div>
+      <button class="actBtn" ${max?'disabled':''} onclick="forge('${id}')">${max?'MAX':'強化'}</button></div>`;}
+  if(!any)h='<div class="empty">強化できる装備がない。</div>';$id("forgeList").innerHTML=h;}
+function forge(id){const cost=forgeCost(id);if(forgeBonus(id)>=5){toast("最大");return;}if(state.gold<cost){toast("⬡ 足りない");return;}
+  state.gold-=cost;state.forge[id]=(state.forge[id]||0)+1;unlock("forger");sfx("level");refreshPlayerSprite();refresh();saveState();renderForge();
+  toast("🔨 "+EQUIP[id].name+" を +"+state.forge[id]+" に強化！");}
+
+/* ===== 入力 ===== */
+const keyMap={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+document.addEventListener("keydown",e=>{
+  if($id("titlescreen").style.display!=="none")return;
+  if(e.key==="m"||e.key==="M"){e.preventDefault();$id("menu").classList.contains("show")?closeMenu():openMenu();return;}
+  if(e.key==="Escape"){closeMenu();closeShop();return;}
+  if(e.key===" "||e.key==="Enter"){e.preventDefault();if(dlg)advanceDialogue();return;}
+  if(keyMap[e.key]){e.preventDefault();tryMove(...keyMap[e.key]);}
+});
+$id("dialogue").addEventListener("click",advanceDialogue);
+$id("openMenu").onclick=openMenu;$id("closeMenu").onclick=closeMenu;$id("closeShop").onclick=closeShop;$id("bgmBtn").onclick=toggleBgm;
+$id("edClose").onclick=closeEnding;
+document.querySelectorAll("#menu .tab").forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
+document.querySelectorAll("#shop .tab").forEach(t=>t.onclick=()=>switchSTab(t.dataset.stab));
+document.querySelectorAll(".dpad button[data-d]").forEach(b=>{const m={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};b.onclick=()=>tryMove(...m[b.dataset.d]);});
+
+/* ===== 起動 ===== */
+function startGame(){
+  if(!state.started){state.started=true;state.owned.pen=true;state.owned.coat=true;state.equipW="pen";state.equipA="coat";
+    state.area=0;state.px=AREAS[0].start.x;state.py=AREAS[0].start.y;}
+  loadArea(state.area);place("player",state.px,state.py);camera();refresh();
+  $id("titlescreen").style.display="none";ensureAudio();
+  const A=AREAS[state.area];playMusic(trackForArea(A));
+  setTimeout(()=>{if(state.area===0&&!state.flags.talkedGuide)talkGuide();},400);
+}
+function init(){
+  indexData(); buildAreas(); resolvePositions();
+  resetState();
+  $id("logoSlot").innerHTML=mBoss(C.cyan,C.magenta);
+  $id("titleArt").innerHTML=mBoss(C.cyan,C.magenta);
+  $id("startBtn").onclick=startGame;
+  $id("resetBtn").onclick=onResetClick;
+  $id("googleBtn").onclick=doGoogleLogin;
+  $id("logoutBtn").onclick=doLogout;
+  initFirebase();
+}
+
+/* ===== Firebase 初期化＆認証 ===== */
+function firebaseConfigured(){ return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId; }
+function initFirebase(){
+  if(!firebaseConfigured()){
+    // 未設定 → ゲストプレイ
+    $id("authBox").textContent="ゲストモード（このブラウザ内のみ・保存なし）";
+    $id("googleBtn").style.display="none";
+    $id("saveNote").textContent="※ Firebaseを設定すると、Googleログインで進行をクラウド保存できます。";
+    return;
+  }
+  try{
+    fb.app=firebase.initializeApp(FIREBASE_CONFIG);
+    fb.auth=firebase.auth();
+    fb.db=firebase.firestore();
+    fb.ready=true;
+    fb.auth.onAuthStateChanged(onAuthChanged);
+    $id("authBox").textContent="ログイン状態を確認中…";
+  }catch(e){
+    console.warn("Firebase初期化失敗:",e.message);
+    $id("authBox").textContent="（Firebase接続エラー：ゲストモードで遊べます）";
+  }
+}
+async function onAuthChanged(user){
+  fb.user=user||null;
+  if(user){
+    $id("authBox").innerHTML="ようこそ <b style='color:var(--cyan)'>"+(user.displayName||user.email||"プレイヤー")+"</b> さん（クラウド保存ON）";
+    $id("googleBtn").style.display="none";
+    $id("logoutBtn").style.display="inline-block";
+    $id("saveNote").textContent="※ 進行は自動でクラウドに保存されます。別の端末でも同じGoogleアカウントで続きから遊べます。";
+    // クラウドのセーブを読み込む
+    const data=await cloudLoad();
+    if(applyLoaded(data)){ toast("☁ クラウドのセーブを読み込みました"); }
+  }else{
+    $id("authBox").textContent="ログインすると進行をクラウド保存できます";
+    $id("googleBtn").style.display="inline-block";
+    $id("logoutBtn").style.display="none";
+    $id("saveNote").textContent="※ ログインせず『START』でゲストプレイも可能（保存なし）。";
+  }
+}
+async function doGoogleLogin(){
+  if(!fb.ready){toast("Firebase未設定です");return;}
+  try{
+    const provider=new firebase.auth.GoogleAuthProvider();
+    await fb.auth.signInWithPopup(provider);
+    // onAuthChangedが続きを処理
+  }catch(e){
+    console.warn("ログイン失敗:",e.code,e.message);
+    if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request"){
+      // ポップアップが塞がれた場合はリダイレクト方式で再挑戦
+      try{ await fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }catch(_){}
+    }else{ toast("ログインに失敗しました"); }
+  }
+}
+async function doLogout(){
+  if(fb.ready && fb.auth){ try{ await fb.auth.signOut(); }catch(e){} }
+  resetState(); toast("ログアウトしました");
+}
+function onResetClick(){
+  if(!confirm("本当に最初から始めますか？（進行がリセットされます）"))return;
+  resetState();
+  if(fb.ready && fb.user) cloudSave(); // クラウドのセーブも初期化
+  toast("セーブをリセットしました");
+}
+init();
+
+</script>
+</body>
+</html>
